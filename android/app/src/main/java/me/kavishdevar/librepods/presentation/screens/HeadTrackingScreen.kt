@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -94,6 +95,7 @@ import me.kavishdevar.librepods.services.ServiceManager
 import me.kavishdevar.librepods.utils.HeadTracking
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @ExperimentalHazeMaterialsApi
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
@@ -169,7 +171,20 @@ fun HeadTrackingScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Un
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            Text(
+                "Head Position",
+                style = TextStyle(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor.copy(alpha = 0.6f),
+                    fontFamily = FontFamily(Font(R.font.sf_pro))
+                ),
+                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 8.dp)
+            )
+            HeadPositionCard()
+
             Spacer(modifier = Modifier.height(16.dp))
+
             Text(
                 "Velocity",
                 style = TextStyle(
@@ -268,6 +283,121 @@ fun HeadTrackingScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Un
             }
         }
         Spacer(modifier = Modifier.height(bottomPadding))
+    }
+}
+
+@Composable
+private fun HeadPositionCard() {
+    val orientation by HeadTracking.orientation.collectAsState()
+    val darkTheme = isSystemInDarkTheme()
+    val primary = MaterialTheme.colorScheme.primary
+    val surface = MaterialTheme.colorScheme.surface
+    val textColor = if (darkTheme) Color.White else Color.Black
+    val gridColor = textColor.copy(alpha = 0.12f)
+    val centerColor = textColor.copy(alpha = 0.35f)
+    val yaw = orientation.yaw
+    val pitch = orientation.pitch
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp),
+        colors = CardDefaults.cardColors(containerColor = surface),
+        shape = RoundedCornerShape(28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                Canvas(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    val width = size.width
+                    val height = size.height
+                    val center = Offset(width / 2f, height / 2f)
+                    val radius = minOf(width, height) / 2f - 8.dp.toPx()
+                    if (radius <= 0f) return@Canvas
+
+                    drawCircle(
+                        color = gridColor,
+                        radius = radius,
+                        center = center,
+                        style = Stroke(width = 1.5.dp.toPx())
+                    )
+                    drawCircle(
+                        color = gridColor,
+                        radius = radius * 0.5f,
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(center.x - radius, center.y),
+                        end = Offset(center.x + radius, center.y),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(center.x, center.y - radius),
+                        end = Offset(center.x, center.y + radius),
+                        strokeWidth = 1.dp.toPx()
+                    )
+
+                    val yawNormalized = (yaw / 90f).coerceIn(-1f, 1f)
+                    val pitchNormalized = (pitch / 90f).coerceIn(-1f, 1f)
+                    val headPosition = Offset(
+                        center.x + yawNormalized * radius,
+                        center.y - pitchNormalized * radius
+                    )
+
+                    drawLine(
+                        color = primary.copy(alpha = 0.5f),
+                        start = center,
+                        end = headPosition,
+                        strokeWidth = 2.dp.toPx()
+                    )
+                    drawCircle(
+                        color = primary.copy(alpha = 0.18f),
+                        radius = 18.dp.toPx(),
+                        center = headPosition
+                    )
+                    drawCircle(
+                        color = primary,
+                        radius = 7.dp.toPx(),
+                        center = headPosition
+                    )
+                    drawCircle(
+                        color = surface,
+                        radius = 2.5.dp.toPx(),
+                        center = headPosition
+                    )
+                    drawCircle(
+                        color = centerColor,
+                        radius = 3.dp.toPx(),
+                        center = center
+                    )
+                }
+            }
+
+            Text(
+                text = "Yaw ${yaw.roundToInt()}°  ·  Pitch ${pitch.roundToInt()}°",
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily(Font(R.font.sf_pro)),
+                    color = textColor.copy(alpha = 0.75f),
+                    textAlign = TextAlign.Center
+                ),
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
     }
 }
 
