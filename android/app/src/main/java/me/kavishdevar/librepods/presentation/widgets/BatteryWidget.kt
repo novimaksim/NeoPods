@@ -23,6 +23,7 @@ package me.kavishdevar.librepods.presentation.widgets
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.os.Bundle
 import me.kavishdevar.librepods.services.ServiceManager
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -33,5 +34,14 @@ class BatteryWidget : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         ServiceManager.getService()?.updateBattery()
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        ServiceManager.getService()?.updateBatteryWidget()
     }
 }
