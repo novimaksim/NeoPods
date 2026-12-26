@@ -78,6 +78,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.updates.UpdateManager
 import me.kavishdevar.librepods.presentation.components.AppInfoCard
 import me.kavishdevar.librepods.presentation.components.DeviceInfoCard
 import me.kavishdevar.librepods.presentation.components.StyledBottomSheet
@@ -402,6 +403,16 @@ fun AppSettingsScreen(
         DeviceInfoCard()
         Spacer(modifier = Modifier.height(16.dp))
         AppInfoCard(navigateToReleaseNotesScreen)
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        StyledList {
+            StyledListItem(
+                name = stringResource(R.string.check_for_updates),
+                description = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                onClick = { UpdateManager.checkForUpdates(manual = true) }
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 

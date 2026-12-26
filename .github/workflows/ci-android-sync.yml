@@ -11,6 +11,9 @@ on:
         required: true
         default: main
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,6 +28,21 @@ jobs:
 
       - name: Verify free unlock (no paid subscription)
         run: bash .github/scripts/verify_free_unlock.sh
+
+      - name: Compute version
+        id: version
+        run: |
+          set -euo pipefail
+          MAJOR=$(sed -n 's/^major=//p' android/version.properties)
+          MINOR=$(sed -n 's/^minor=//p' android/version.properties)
+          PATCH=$(sed -n 's/^patch=//p' android/version.properties)
+          BASE_VERSION_NAME="${MAJOR}.${MINOR}.${PATCH}"
+          VERSION_NAME="${BASE_VERSION_NAME}-build.${GITHUB_RUN_NUMBER}"
+          VERSION_CODE=$((1000000000 + GITHUB_RUN_NUMBER))
+          TAG="v${VERSION_NAME}"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v5
         with:
@@ -50,12 +68,79 @@ jobs:
       - name: Install NDK
         run: sdkmanager "ndk;30.0.14904198"
 
-      - name: Build debug APK
-        run: ./gradlew assembleFossDebug
+      - name: Prepare signing
+        id: signing
+        env:
+          RELEASE_KEYSTORE_FILE: ${{ secrets.RELEASE_KEYSTORE_FILE }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RELEASE_KEYSTORE_FILE" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_FILE" | base64 --decode > android/release.keystore
+            printf 'RELEASE_STORE_FILE=../release.keystore\nRELEASE_STORE_PASSWORD=%s\nRELEASE_KEY_ALIAS=%s\nRELEASE_KEY_PASSWORD=%s\n' \
+              "$RELEASE_STORE_PASSWORD" "$RELEASE_KEY_ALIAS" "$RELEASE_KEY_PASSWORD" > android/local.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "build_task=assembleFossRelease" >> "$GITHUB_OUTPUT"
+            echo "apk_path=android/app/build/outputs/apk/foss/release/app-foss-release.apk" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::RELEASE_KEYSTORE_FILE is not configured; building debug APK. Auto-update installs require the same signing key for every release."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "build_task=assembleFossDebug" >> "$GITHUB_OUTPUT"
+            echo "apk_path=android/app/build/outputs/apk/foss/debug/app-foss-debug.apk" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK
+        run: ./gradlew ${{ steps.signing.outputs.build_task }} -PversionNameOverride=${{ steps.version.outputs.version_name }} -PversionCodeOverride=${{ steps.version.outputs.version_code }}
         working-directory: android
 
-      - name: Upload APK
+      - name: Prepare release files
+        id: release_files
+        run: |
+          set -euo pipefail
+          APK_PATH="${{ steps.signing.outputs.apk_path }}"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "APK not found: $APK_PATH"
+            find android/app/build/outputs/apk -type f -name '*.apk' || true
+            exit 1
+          fi
+          mkdir -p release
+          APK_NAME="LibrePods-FOSS-${{ steps.version.outputs.version_name }}.apk"
+          cp "$APK_PATH" "release/$APK_NAME"
+          SHA256=$(sha256sum "release/$APK_NAME" | awk '{print $1}')
+          TAG="${{ steps.version.outputs.tag }}"
+          APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK_NAME}"
+          CHANGELOG=$(git log -1 --pretty=%s)
+          jq -n \
+            --arg versionName "${{ steps.version.outputs.version_name }}" \
+            --argjson versionCode "${{ steps.version.outputs.version_code }}" \
+            --arg apkUrl "$APK_URL" \
+            --arg sha256 "$SHA256" \
+            --arg changelog "$CHANGELOG" \
+            '{versionName: $versionName, versionCode: $versionCode, apkUrl: $apkUrl, sha256: $sha256, changelog: $changelog}' \
+            > release/update.json
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: LibrePods-FOSS-debug-apk-verified
-          path: android/app/build/outputs/apk/foss/debug/app-foss-debug.apk
+          name: LibrePods-FOSS-apk-verified
+          path: release/*.apk
+
+      - name: Publish GitHub Release and update manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          TITLE="LibrePods ${{ steps.version.outputs.version_name }}"
+          NOTES=$(git log -1 --pretty=%B)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/*.apk release/update.json --clobber
+          else
+            gh release create "$TAG" release/*.apk release/update.json \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi

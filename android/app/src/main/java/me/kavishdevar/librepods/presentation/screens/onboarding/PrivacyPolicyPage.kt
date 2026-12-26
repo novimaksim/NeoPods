@@ -56,7 +56,7 @@ fun PrivacyPolicyPage(
             )
 
             Text(
-                text = "All information remains on your device unless you explicitly choose to contact me or create a GitHub issue from the app.",
+                text = "All information remains on your device unless you explicitly choose to contact me, create a GitHub issue from the app, or check for updates, in which case the app requests the release manifest and APK from GitHub.",
                 style = MaterialTheme.typography.bodyMedium
             )
 

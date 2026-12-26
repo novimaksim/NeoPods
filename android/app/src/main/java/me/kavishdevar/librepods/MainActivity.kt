@@ -52,6 +52,7 @@ import com.google.android.play.core.review.ReviewManagerFactory
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import me.kavishdevar.librepods.data.AirPodsNotifications
 import me.kavishdevar.librepods.data.ControlCommandRepository
+import me.kavishdevar.librepods.presentation.components.UpdateHost
 import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
 import me.kavishdevar.librepods.presentation.theme.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
@@ -231,6 +232,8 @@ fun Main() {
         },
         airPodsViewModel = airPodsViewModel
     )
+
+    UpdateHost()
 }
 
 private fun triggerReviewFlow(activity: Activity) {

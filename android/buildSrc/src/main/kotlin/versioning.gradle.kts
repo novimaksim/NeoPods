@@ -24,11 +24,11 @@ require(patch in 0..99)
 require(stage in stageCodes)
 require(buildNumber in 1..99)
 
-val appVersionName = "$major.$minor.$patch" +
+val baseVersionName = "$major.$minor.$patch" +
     if (stage == "stable") "" else "-$stage.$buildNumber"
 
 // [M][mm][pp][s][bb]
-val appVersionCode = (
+val baseVersionCode = (
     major.toLong() * 100_000_000 +
     minor * 1_000_000 +
     patch * 10_000 +
@@ -39,6 +39,15 @@ val appVersionCode = (
             "versionCode exceeds Android's maximum"
         }
     }.toInt()
+
+val appVersionName = findProperty("versionNameOverride")?.toString()
+    ?.takeIf { it.isNotBlank() } ?: baseVersionName
+val appVersionCode = findProperty("versionCodeOverride")?.toString()
+    ?.toIntOrNull() ?: baseVersionCode
+
+require(appVersionCode in 1..2_100_000_000) {
+    "versionCode exceeds Android's maximum"
+}
 
 extensions.extraProperties["appVersionName"] = appVersionName
 extensions.extraProperties["appVersionCode"] = appVersionCode
