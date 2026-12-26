@@ -18,13 +18,9 @@
 
 package me.kavishdevar.librepods.billing
 
-import android.app.Activity
 import kotlinx.coroutines.flow.StateFlow
 
 interface BillingProvider {
     val isPremium: StateFlow<Boolean>
-    val price: StateFlow<String>
-    fun purchase(activity: Activity)
-    fun queryPurchases()
-    fun restorePurchases()
+    fun unlockAll()
 }

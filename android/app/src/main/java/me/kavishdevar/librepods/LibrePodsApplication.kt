@@ -7,7 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import me.kavishdevar.librepods.billing.BillingManager
-import me.kavishdevar.librepods.billing.BillingProviderFactory
+import me.kavishdevar.librepods.billing.LocalBillingProvider
 import me.kavishdevar.librepods.utils.XposedServiceHolder
 import me.kavishdevar.librepods.utils.XposedState
 
@@ -15,7 +15,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
     override fun onCreate() {
         XposedServiceHelper.registerListener(this)
-        BillingManager.provider = BillingProviderFactory.create(this)
+        BillingManager.provider = LocalBillingProvider(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
         super<Application>.onCreate()
@@ -23,7 +23,6 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
     }
 
     override fun onResume(owner: LifecycleOwner) {
-        BillingManager.provider.queryPurchases()
         XposedState.isAvailable = XposedServiceHolder.service != null
         XposedState.bluetoothScopeEnabled = XposedServiceHolder.service?.scope?.contains("com.google.android.bluetooth") == true || XposedServiceHolder.service?.scope?.contains("com.android.bluetooth") == true
     }

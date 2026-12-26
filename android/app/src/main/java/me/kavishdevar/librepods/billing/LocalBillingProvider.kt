@@ -19,15 +19,26 @@
 package me.kavishdevar.librepods.billing
 
 import android.content.Context
-import me.kavishdevar.librepods.BuildConfig
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
-object BillingProviderFactory {
+/**
+ * Tracks the locally unlocked state of all features.
+ * There are no payments or subscriptions: every feature unlocks for free.
+ */
+class LocalBillingProvider(context: Context) : BillingProvider {
+    private val sharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    fun create(context: Context): BillingProvider {
-        return if (BuildConfig.PLAY_BUILD) {
-            PlayBillingProvider(context)
-        } else {
-            FOSSBillingProvider(context)
-        }
+    private val _isPremium = MutableStateFlow(sharedPreferences.getBoolean(KEY_UNLOCKED, false))
+    override val isPremium: StateFlow<Boolean> = _isPremium
+
+    override fun unlockAll() {
+        sharedPreferences.edit { putBoolean(KEY_UNLOCKED, true) }
+        _isPremium.value = true
+    }
+
+    companion object {
+        private const val KEY_UNLOCKED = "all_features_unlocked"
     }
 }

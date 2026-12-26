@@ -217,6 +217,11 @@
     <string name="unlock_advanced_features">Unlock advanced features</string>
     <string name="buy_price">Buy %s</string>
     <string name="restore_purchases">Restore purchases</string>
+    <string name="buy_features">Купить</string>
+    <string name="unlock_dialog_title">Разблокировка</string>
+    <string name="unlock_dialog_message">Вы реально думали, что я буду брать с вас деньги?</string>
+    <string name="unlock_dialog_confirm">Забрать всё бесплатно</string>
+    <string name="unlock_dialog_dismiss">Отмена</string>
     <string name="ear_detection_description">Automatically stop playing audio when you take them off, and resume playback when you put them back on.</string>
     <string name="battery">Battery</string>
     <string name="battery_description">View accurate battery status in the app and notification.</string>

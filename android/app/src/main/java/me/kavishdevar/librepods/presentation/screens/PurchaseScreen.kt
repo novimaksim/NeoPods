@@ -36,15 +36,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.components.ConfirmationDialog
 import me.kavishdevar.librepods.presentation.components.ListItemOrientation
 import me.kavishdevar.librepods.presentation.components.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.StyledButton
@@ -56,13 +59,14 @@ import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.presentation.viewmodel.PurchaseViewModel
 import me.kavishdevar.librepods.utils.XposedState
 
+@ExperimentalHazeMaterialsApi
 @Composable
 fun PurchaseScreen(
     viewModel: PurchaseViewModel = viewModel(),
     backStack: SnapshotStateList<Screen>
 ) {
-    val context = LocalContext.current
     val scrollState = rememberScrollState()
+    val showUnlockDialog = remember { mutableStateOf(false) }
 
     val state by viewModel.uiState.collectAsState()
 
@@ -179,7 +183,7 @@ fun PurchaseScreen(
 
             StyledButton(
                 onClick = {
-                    viewModel.purchase(context)
+                    showUnlockDialog.value = true
                 },
                 backdrop = rememberLayerBackdrop(),
                 modifier = Modifier.fillMaxWidth(),
@@ -188,30 +192,26 @@ fun PurchaseScreen(
                 materialButtonStyle = MaterialButtonStyle.Filled
             ) {
                 Text(
-                    stringResource(R.string.buy_price, state.price),
+                    stringResource(R.string.buy_features),
                     style = MaterialTheme.typography.bodyMediumEmphasized,
                     color = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            StyledButton(
-                onClick = {
-                    viewModel.restorePurchases()
-                },
-                backdrop = rememberLayerBackdrop(),
-                modifier = Modifier.fillMaxWidth(),
-                maxScale = 0.05f,
-                isInteractive = false,
-                materialButtonStyle = MaterialButtonStyle.Outlined
-            ) {
-                Text(
-                    stringResource(R.string.restore_purchases),
-                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
         Spacer(modifier = Modifier.height(bottomPadding))
     }
+
+    ConfirmationDialog(
+        showDialog = showUnlockDialog,
+        title = stringResource(R.string.unlock_dialog_title),
+        message = stringResource(R.string.unlock_dialog_message),
+        confirmText = stringResource(R.string.unlock_dialog_confirm),
+        dismissText = stringResource(R.string.unlock_dialog_dismiss),
+        onConfirm = {
+            showUnlockDialog.value = false
+            viewModel.unlockAll()
+        },
+        onDismiss = { showUnlockDialog.value = false },
+        backdrop = backdrop
+    )
 }
