@@ -39,7 +39,7 @@ fun UpdateHost() {
             if (current.manual) {
                 AlertDialog(
                     onDismissRequest = {},
-                    title = { Text(stringResource(R.string.update_available)) },
+                    title = { Text(stringResource(R.string.update_title)) },
                     text = { Text(stringResource(R.string.update_checking)) },
                     confirmButton = {}
                 )
@@ -49,7 +49,7 @@ fun UpdateHost() {
         UpdateState.UpToDate -> {
             AlertDialog(
                 onDismissRequest = { UpdateManager.dismiss() },
-                title = { Text(stringResource(R.string.update_available)) },
+                title = { Text(stringResource(R.string.update_title)) },
                 text = { Text(stringResource(R.string.update_up_to_date)) },
                 confirmButton = {
                     TextButton(onClick = { UpdateManager.dismiss() }) {

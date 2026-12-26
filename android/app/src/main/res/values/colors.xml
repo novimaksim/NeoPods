@@ -6,7 +6,9 @@
     <color name="popup_text">@color/black</color>
     <color name="widget_background">#F3EDF7</color>
     <color name="widget_text">#1D1B20</color>
-    <color name="widget_accent">#6750A4</color>
+    <color name="widget_accent">@android:color/system_accent1_600</color>
+    <color name="widget_row_track">@android:color/system_accent1_100</color>
+    <color name="widget_on_accent">@android:color/system_accent1_0</color>
     <color name="widget_track">#CAC4D0</color>
     <color name="light_blue_50">#FFE1F5FE</color>
     <color name="light_blue_200">#FF81D4FA</color>

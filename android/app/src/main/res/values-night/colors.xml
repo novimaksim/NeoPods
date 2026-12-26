@@ -4,7 +4,9 @@
     <color name="popup_text">@color/white</color>
     <color name="widget_background">#1C1B1E</color>
     <color name="widget_text">#E6E0E9</color>
-    <color name="widget_accent">#D0BCFF</color>
+    <color name="widget_accent">@android:color/system_accent1_200</color>
+    <color name="widget_row_track">@android:color/system_accent1_900</color>
+    <color name="widget_on_accent">@android:color/system_accent1_900</color>
     <color name="widget_track">#49454F</color>
     <color name="colorBackground">#0B0B0B</color>
 </resources>

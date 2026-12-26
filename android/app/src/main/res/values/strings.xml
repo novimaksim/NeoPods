@@ -224,6 +224,7 @@
     <string name="unlock_dialog_dismiss">Отмена</string>
     <string name="check_for_updates">Проверить обновления</string>
     <string name="update_available">Доступно обновление</string>
+    <string name="update_title">Обновления</string>
     <string name="update_version">Версия %1$s (сборка %2$d)</string>
     <string name="update_now">Обновить</string>
     <string name="update_later">Позже</string>
