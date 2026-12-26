@@ -1919,7 +1919,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val phoneCharging =
             batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING
 
-        fun isCharging(status: BatteryStatus?): Boolean =
+        fun isCharging(status: Int?): Boolean =
             status == BatteryStatus.CHARGING || status == BatteryStatus.OPTIMIZED_CHARGING
 
         fun buildRemoteViews(layoutId: Int): RemoteViews =
