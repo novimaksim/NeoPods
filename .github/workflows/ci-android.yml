@@ -1,15 +1,6 @@
 name: Android CI
 
 on:
-  push:
-    branches:
-      - '**'
-    paths:
-      - 'android/**'
-      - '.github/workflows/ci-android.yml'
-  pull_request:
-    paths:
-      - 'android/**'
   workflow_dispatch:
     inputs:
       branch:
