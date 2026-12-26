@@ -94,14 +94,15 @@ fun StyledToggle(
                 )
             }
         }
+        val toggleShape = RoundedCornerShape(if (m3eEnabled) 24.dp else 28.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
                     if (m3eEnabled) if (header) MaterialTheme.colorScheme.primaryContainer else Color.Transparent else MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(if (m3eEnabled) (if (header) 64.dp else 16.dp) else 28.dp)
+                    toggleShape
                 )
-                .clip(RoundedCornerShape(if (m3eEnabled) (if (header) 64.dp else 16.dp) else 28.dp))
+                .clip(toggleShape)
         ) {
             if (m3eEnabled) {
                 StyledToggleContent(

@@ -24,6 +24,7 @@
 package me.kavishdevar.librepods.presentation.screens
 
 import android.graphics.Paint
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
@@ -84,6 +85,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.StyledButton
@@ -287,8 +289,24 @@ fun HeadTrackingScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Un
 }
 
 @Composable
+private fun <T> rememberThrottledValue(flow: StateFlow<T>, intervalMs: Long = 33L): T {
+    val state = remember { mutableStateOf(flow.value) }
+    LaunchedEffect(flow) {
+        var lastUpdate = 0L
+        flow.collect { value ->
+            val now = SystemClock.uptimeMillis()
+            if (now - lastUpdate >= intervalMs) {
+                state.value = value
+                lastUpdate = now
+            }
+        }
+    }
+    return state.value
+}
+
+@Composable
 private fun HeadPositionCard() {
-    val orientation by HeadTracking.orientation.collectAsState()
+    val orientation = rememberThrottledValue(HeadTracking.orientation)
     val darkTheme = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
@@ -403,7 +421,7 @@ private fun HeadPositionCard() {
 
 @Composable
 private fun Plot() {
-    val acceleration by HeadTracking.acceleration.collectAsState()
+    val acceleration = rememberThrottledValue(HeadTracking.acceleration)
     val maxPoints = 100
     val points = remember { mutableStateListOf<Pair<Float, Float>>() }
     val darkTheme = isSystemInDarkTheme()
