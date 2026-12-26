@@ -29,6 +29,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -213,6 +215,7 @@ half4 main(float2 coord) {
                     }
                 },
                 shape = RoundedCornerShape(56.dp),
+                contentPadding = PaddingValues(0.dp),
                 modifier = modifier
                     .padding(horizontal = 12.dp)
                     .drawBackdrop(
@@ -404,15 +407,20 @@ half4 main(float2 coord) {
                     }
                     .size(with(density) { 48.sp.toDp() }),
             ) {
-                Text(
-                    text = icon,
-                    style = TextStyle(
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = if (iconTint.isSpecified) iconTint else if (darkMode) Color.White else Color.Black,
-                        fontFamily = FontFamily(Font(R.font.sf_pro))
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = icon,
+                        style = TextStyle(
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = if (iconTint.isSpecified) iconTint else if (darkMode) Color.White else Color.Black,
+                            fontFamily = FontFamily(Font(R.font.sf_pro))
+                        )
                     )
-                )
+                }
             }
         }
     }

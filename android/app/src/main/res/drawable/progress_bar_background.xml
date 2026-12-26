@@ -4,8 +4,8 @@
         <shape
             android:shape="ring"
             android:innerRadiusRatio="3.0"
-            android:thickness="6dp">
-            <solid android:color="#49474E" />
+            android:thickness="7dp">
+            <solid android:color="@color/widget_track" />
         </shape>
     </item>
 </selector>

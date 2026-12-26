@@ -3,6 +3,8 @@
     <color name="popup_background">#1C1B1E</color>
     <color name="popup_text">@color/white</color>
     <color name="widget_background">#1C1B1E</color>
-    <color name="widget_text">@color/white</color>
+    <color name="widget_text">#E6E0E9</color>
+    <color name="widget_accent">#D0BCFF</color>
+    <color name="widget_track">#49454F</color>
     <color name="colorBackground">#0B0B0B</color>
 </resources>
