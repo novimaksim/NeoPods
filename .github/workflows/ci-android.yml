@@ -50,5 +50,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: LibrePods-FOSS-debug-apk
+          name: NeoPods-FOSS-debug-apk
           path: android/app/build/outputs/apk/foss/debug/app-foss-debug.apk

@@ -2,13 +2,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/battery_widget"
-    style="@style/Widget.LibrePods.AppWidget.Container"
+    style="@style/Widget.NeoPods.AppWidget.Container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="vertical"
     android:padding="12dp"
-    android:theme="@style/Theme.LibrePods.AppWidgetContainer"
+    android:theme="@style/Theme.NeoPods.AppWidgetContainer"
     tools:ignore="HardcodedText">
 
     <FrameLayout

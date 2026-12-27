@@ -16,7 +16,7 @@
         android:layout_width="28dp"
         android:layout_height="28dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/airpods"
+        android:src="@drawable/ic_neopods"
         android:tint="@color/popup_text" />
 
     <LinearLayout

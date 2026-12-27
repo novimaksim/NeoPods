@@ -20,4 +20,4 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
--keep class me.kavishdevar.librepods.utils.KotlinModule { *; }
+-keep class io.github.novimaksim.neopods.utils.KotlinModule { *; }

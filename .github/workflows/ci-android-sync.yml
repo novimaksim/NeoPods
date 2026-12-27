@@ -106,7 +106,7 @@ jobs:
             exit 1
           fi
           mkdir -p release
-          APK_NAME="LibrePods-FOSS-${{ steps.version.outputs.version_name }}.apk"
+          APK_NAME="NeoPods-FOSS-${{ steps.version.outputs.version_name }}.apk"
           cp "$APK_PATH" "release/$APK_NAME"
           SHA256=$(sha256sum "release/$APK_NAME" | awk '{print $1}')
           TAG="${{ steps.version.outputs.tag }}"
@@ -124,7 +124,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: LibrePods-FOSS-apk-verified
+          name: NeoPods-FOSS-apk-verified
           path: release/*.apk
 
       - name: Publish GitHub Release and update manifest
@@ -133,7 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${{ steps.version.outputs.tag }}"
-          TITLE="LibrePods ${{ steps.version.outputs.version_name }}"
+          TITLE="NeoPods ${{ steps.version.outputs.version_name }}"
           NOTES=$(git log -1 --pretty=%B)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release/*.apk release/update.json --clobber

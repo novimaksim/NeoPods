@@ -44,7 +44,7 @@
     <uses-permission android:name="com.android.vending.BILLING" />
 
     <application
-        android:name=".LibrePodsApplication"
+        android:name=".NeoPodsApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -53,7 +53,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.LibrePods"
+        android:theme="@style/Theme.NeoPods"
         android:description="@string/app_description"
         tools:ignore="UnusedAttribute" >
         <receiver
@@ -83,7 +83,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.LibrePods">
+            android:theme="@style/Theme.NeoPods">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -93,7 +93,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="librepods"
+                <data android:scheme="neopods"
                     android:host="add-magic-keys" />
             </intent-filter> -->
         </activity>
@@ -116,7 +116,7 @@
         <service
             android:name=".services.AirPodsQSService"
             android:exported="true"
-            android:icon="@drawable/airpods"
+            android:icon="@drawable/ic_neopods"
             android:label="ANC Mode"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
