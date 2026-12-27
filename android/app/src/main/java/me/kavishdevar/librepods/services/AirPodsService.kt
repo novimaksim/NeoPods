@@ -1942,12 +1942,24 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             RemoteViews(packageName, layoutId).also { views ->
                 views.setOnClickPendingIntent(R.id.battery_widget, openActivityIntent)
 
+                val disconnectedText =
+                    if (layoutId == R.layout.battery_widget || layoutId == R.layout.battery_widget_large) {
+                        getString(R.string.widget_disconnected)
+                    } else {
+                        "—"
+                    }
+
                 fun bindDevice(textId: Int, progressId: Int, badgeId: Int, battery: Battery?) {
-                    views.setTextViewText(textId, battery?.let { "${it.level}%" } ?: "—")
-                    views.setProgressBar(progressId, 100, battery?.level ?: 0, false)
+                    val available = battery?.takeIf { it.status != BatteryStatus.DISCONNECTED }
+                    views.setTextViewText(textId, available?.let { "${it.level}%" } ?: disconnectedText)
+                    views.setProgressBar(progressId, 100, available?.level ?: 0, false)
+                    views.setViewVisibility(
+                        progressId,
+                        if (available != null) View.VISIBLE else View.GONE
+                    )
                     views.setViewVisibility(
                         badgeId,
-                        if (isCharging(battery?.status)) View.VISIBLE else View.GONE
+                        if (available != null && isCharging(available.status)) View.VISIBLE else View.GONE
                     )
                 }
 
@@ -1978,9 +1990,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             SizeF(110f, 40f) to buildRemoteViews(R.layout.battery_widget_tiles_micro),
             SizeF(110f, 70f) to buildRemoteViews(R.layout.battery_widget_tiles),
             SizeF(110f, 160f) to buildRemoteViews(R.layout.battery_widget_rows_narrow),
+            SizeF(110f, 280f) to buildRemoteViews(R.layout.battery_widget_rows_narrow_large),
             SizeF(200f, 40f) to buildRemoteViews(R.layout.battery_widget_compact_micro),
             SizeF(200f, 70f) to buildRemoteViews(R.layout.battery_widget_compact),
-            SizeF(200f, 160f) to buildRemoteViews(R.layout.battery_widget)
+            SizeF(200f, 160f) to buildRemoteViews(R.layout.battery_widget),
+            SizeF(200f, 280f) to buildRemoteViews(R.layout.battery_widget_large)
         )
 
         for (widgetId in widgetIds) {

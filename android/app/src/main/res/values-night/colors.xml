@@ -2,15 +2,16 @@
 <resources>
     <color name="popup_background">#1C1B1E</color>
     <color name="popup_text">@color/white</color>
-    <color name="widget_background">#1C1B1E</color>
-    <color name="widget_text">#E6E0E9</color>
-    <color name="widget_accent">@android:color/system_accent1_200</color>
-    <color name="widget_row_track">@android:color/system_accent1_900</color>
-    <color name="widget_on_accent">@android:color/system_accent1_900</color>
+    <color name="widget_background">@android:color/system_neutral1_900</color>
+    <color name="widget_text">@android:color/system_neutral1_100</color>
+    <color name="widget_accent">@android:color/system_accent1_100</color>
+    <color name="widget_row_track">@android:color/system_accent2_700</color>
+    <color name="widget_on_accent">@android:color/system_accent1_700</color>
     <color name="widget_track">#49454F</color>
-    <color name="widget_button">#2B2930</color>
-    <color name="widget_button_pressed">#3B3844</color>
-    <color name="widget_button_checked">@android:color/system_accent1_900</color>
-    <color name="widget_button_checked_pressed">#1B3448</color>
+    <color name="widget_card">@android:color/system_neutral1_800</color>
+    <color name="widget_button">@android:color/system_neutral1_800</color>
+    <color name="widget_button_pressed">@android:color/system_neutral1_700</color>
+    <color name="widget_button_checked">@android:color/system_accent2_700</color>
+    <color name="widget_button_checked_pressed">@android:color/system_accent2_600</color>
     <color name="colorBackground">#0B0B0B</color>
 </resources>

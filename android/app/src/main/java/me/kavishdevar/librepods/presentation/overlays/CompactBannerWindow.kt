@@ -119,15 +119,18 @@ class CompactBannerWindow(private val context: Context) {
             e.printStackTrace()
         }
 
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        val sideMargin = dp(12)
         params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
+            screenWidth - sideMargin * 2,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = statusBarHeight() + dp(8)
+            // Overlay windows are already laid out below the status bar; keep the banner right under it.
+            y = dp(4)
         }
 
         bannerView.translationY = -(bannerView.height.coerceAtLeast(dp(72)).toFloat() + dp(32))
@@ -262,9 +265,4 @@ class CompactBannerWindow(private val context: Context) {
     }
 
     private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
-
-    private fun statusBarHeight(): Int {
-        val resId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
-        return if (resId > 0) context.resources.getDimensionPixelSize(resId) else dp(24)
-    }
 }

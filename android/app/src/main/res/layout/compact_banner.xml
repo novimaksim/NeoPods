@@ -4,7 +4,6 @@
     android:id="@+id/compact_banner_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="8dp"
     android:background="@drawable/compact_banner_background"
     android:elevation="8dp"
     android:gravity="center_vertical"

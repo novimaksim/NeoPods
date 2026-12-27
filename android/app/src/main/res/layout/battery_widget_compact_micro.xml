@@ -8,7 +8,7 @@
     android:background="@drawable/widget_background"
     android:baselineAligned="false"
     android:orientation="horizontal"
-    android:padding="6dp"
+    android:padding="4dp"
     android:theme="@style/Theme.LibrePods.AppWidgetContainer"
     tools:ignore="HardcodedText">
 
@@ -17,28 +17,31 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
+        android:background="@drawable/widget_card_background"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp">
 
         <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content">
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/smartphone"
                 android:tint="@color/widget_text" />
 
             <ImageView
                 android:id="@+id/phone_charging_icon"
-                android:layout_width="10dp"
-                android:layout_height="10dp"
+                android:layout_width="9dp"
+                android:layout_height="9dp"
                 android:layout_gravity="top|end"
                 android:background="@drawable/widget_charge_badge"
                 android:importantForAccessibility="no"
-                android:padding="2dp"
+                android:padding="1.5dp"
                 android:src="@drawable/ic_power"
                 android:tint="@color/widget_on_accent"
                 android:visibility="gone" />
@@ -53,19 +56,19 @@
             android:maxLines="1"
             android:text="100%"
             android:textColor="@color/widget_accent"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <ProgressBar
             android:id="@+id/phone_battery_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="3dp"
+            android:layout_height="2dp"
             android:layout_marginHorizontal="3dp"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:indeterminate="false"
             android:max="100"
             android:progress="50"
-            android:progressDrawable="@drawable/widget_row_progress" />
+            android:progressDrawable="@drawable/widget_card_progress" />
     </LinearLayout>
 
     <LinearLayout
@@ -73,28 +76,31 @@
         android:layout_height="match_parent"
         android:layout_marginStart="4dp"
         android:layout_weight="1"
+        android:background="@drawable/widget_card_background"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp">
 
         <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content">
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_left_notification"
                 android:tint="@color/widget_text" />
 
             <ImageView
                 android:id="@+id/left_charging_icon"
-                android:layout_width="10dp"
-                android:layout_height="10dp"
+                android:layout_width="9dp"
+                android:layout_height="9dp"
                 android:layout_gravity="top|end"
                 android:background="@drawable/widget_charge_badge"
                 android:importantForAccessibility="no"
-                android:padding="2dp"
+                android:padding="1.5dp"
                 android:src="@drawable/ic_power"
                 android:tint="@color/widget_on_accent"
                 android:visibility="gone" />
@@ -109,19 +115,19 @@
             android:maxLines="1"
             android:text="100%"
             android:textColor="@color/widget_accent"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <ProgressBar
             android:id="@+id/left_battery_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="3dp"
+            android:layout_height="2dp"
             android:layout_marginHorizontal="3dp"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:indeterminate="false"
             android:max="100"
             android:progress="50"
-            android:progressDrawable="@drawable/widget_row_progress" />
+            android:progressDrawable="@drawable/widget_card_progress" />
     </LinearLayout>
 
     <LinearLayout
@@ -129,28 +135,31 @@
         android:layout_height="match_parent"
         android:layout_marginStart="4dp"
         android:layout_weight="1"
+        android:background="@drawable/widget_card_background"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp">
 
         <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content">
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_right_notification"
                 android:tint="@color/widget_text" />
 
             <ImageView
                 android:id="@+id/right_charging_icon"
-                android:layout_width="10dp"
-                android:layout_height="10dp"
+                android:layout_width="9dp"
+                android:layout_height="9dp"
                 android:layout_gravity="top|end"
                 android:background="@drawable/widget_charge_badge"
                 android:importantForAccessibility="no"
-                android:padding="2dp"
+                android:padding="1.5dp"
                 android:src="@drawable/ic_power"
                 android:tint="@color/widget_on_accent"
                 android:visibility="gone" />
@@ -165,19 +174,19 @@
             android:maxLines="1"
             android:text="100%"
             android:textColor="@color/widget_accent"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <ProgressBar
             android:id="@+id/right_battery_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="3dp"
+            android:layout_height="2dp"
             android:layout_marginHorizontal="3dp"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:indeterminate="false"
             android:max="100"
             android:progress="50"
-            android:progressDrawable="@drawable/widget_row_progress" />
+            android:progressDrawable="@drawable/widget_card_progress" />
     </LinearLayout>
 
     <LinearLayout
@@ -185,28 +194,31 @@
         android:layout_height="match_parent"
         android:layout_marginStart="4dp"
         android:layout_weight="1"
+        android:background="@drawable/widget_card_background"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp">
 
         <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content">
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_case_notification"
                 android:tint="@color/widget_text" />
 
             <ImageView
                 android:id="@+id/case_charging_icon"
-                android:layout_width="10dp"
-                android:layout_height="10dp"
+                android:layout_width="9dp"
+                android:layout_height="9dp"
                 android:layout_gravity="top|end"
                 android:background="@drawable/widget_charge_badge"
                 android:importantForAccessibility="no"
-                android:padding="2dp"
+                android:padding="1.5dp"
                 android:src="@drawable/ic_power"
                 android:tint="@color/widget_on_accent"
                 android:visibility="gone" />
@@ -221,18 +233,18 @@
             android:maxLines="1"
             android:text="100%"
             android:textColor="@color/widget_accent"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <ProgressBar
             android:id="@+id/case_battery_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="3dp"
+            android:layout_height="2dp"
             android:layout_marginHorizontal="3dp"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:indeterminate="false"
             android:max="100"
             android:progress="50"
-            android:progressDrawable="@drawable/widget_row_progress" />
+            android:progressDrawable="@drawable/widget_card_progress" />
     </LinearLayout>
 </LinearLayout>

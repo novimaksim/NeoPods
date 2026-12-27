@@ -175,9 +175,10 @@ fun AppSettingsScreen(
                 )
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
             StyledList(
-                title = stringResource(R.string.connection_popup_style),
-                description = stringResource(R.string.connection_popup_style_description)
+                title = stringResource(R.string.connection_popup_style)
             ) {
                 StyledListItem(
                     name = stringResource(R.string.popup_style_dynamic_island),
