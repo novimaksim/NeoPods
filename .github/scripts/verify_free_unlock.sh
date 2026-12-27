@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ANDROID="$ROOT/android"
 JAVA_DIR="$ANDROID/app/src/main/java"
-BILLING_DIR="$JAVA_DIR/me/novimaksim/NeoPods/billing"
+BILLING_DIR="$JAVA_DIR/io/github/novimaksim/neopods/billing"
 STRINGS="$ANDROID/app/src/main/res/values/strings.xml"
 
 fail=0
@@ -60,10 +60,10 @@ fi
 require_match "fun unlockAll\(\)" "$BILLING_DIR/BillingProvider.kt" "unlockAll() in BillingProvider"
 require_match "all_features_unlocked" "$BILLING_DIR/LocalBillingProvider.kt" "persisted all_features_unlocked flag in LocalBillingProvider"
 require_match "fun unlockAll\(\)" "$BILLING_DIR/LocalBillingProvider.kt" "unlockAll() in LocalBillingProvider"
-require_match "LocalBillingProvider\(this\)" "$JAVA_DIR/me/novimaksim/NeoPods/NeoPodsApplication.kt" "LocalBillingProvider initialization"
-require_match "viewModel\.unlockAll\(\)" "$JAVA_DIR/me/novimaksim/NeoPods/presentation/screens/PurchaseScreen.kt" "unlockAll() call in PurchaseScreen"
-require_match "R\.string\.unlock_dialog_message" "$JAVA_DIR/me/novimaksim/NeoPods/presentation/screens/PurchaseScreen.kt" "unlock dialog in PurchaseScreen"
-require_match "fun unlockAll\(\)" "$JAVA_DIR/me/novimaksim/NeoPods/presentation/viewmodel/PurchaseViewModel.kt" "unlockAll() in PurchaseViewModel"
+require_match "LocalBillingProvider\(this\)" "$JAVA_DIR/io/github/novimaksim/neopods/NeoPodsApplication.kt" "LocalBillingProvider initialization"
+require_match "viewModel\.unlockAll\(\)" "$JAVA_DIR/io/github/novimaksim/neopods/presentation/screens/PurchaseScreen.kt" "unlockAll() call in PurchaseScreen"
+require_match "R\.string\.unlock_dialog_message" "$JAVA_DIR/io/github/novimaksim/neopods/presentation/screens/PurchaseScreen.kt" "unlock dialog in PurchaseScreen"
+require_match "fun unlockAll\(\)" "$JAVA_DIR/io/github/novimaksim/neopods/presentation/viewmodel/PurchaseViewModel.kt" "unlockAll() in PurchaseViewModel"
 
 # 5. Dialog strings must be present.
 if [[ ! -f "$STRINGS" ]]; then
