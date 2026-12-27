@@ -144,6 +144,13 @@
     <string name="show_bottom_sheet_popup_description">Show the iOS-style modal popup at the bottom when AirPods connect.</string>
     <string name="show_island_popup">Dynamic Island popup</string>
     <string name="show_island_popup_description">Show the Dynamic Island-style popup at the top for connection and takeover events.</string>
+    <string name="connection_popup_style">Connection popup</string>
+    <string name="connection_popup_style_description">Choose how LibrePods notifies you when AirPods connect or take over playback.</string>
+    <string name="popup_style_dynamic_island">Dynamic Island</string>
+    <string name="popup_style_dynamic_island_description">Animated Dynamic Island-style popup at the top of the screen.</string>
+    <string name="popup_style_compact_banner">Compact banner</string>
+    <string name="popup_style_compact_banner_description">Simple, compact notification banner at the top, like older iPhones.</string>
+    <string name="popup_style_off">Off</string>
     <string name="conversation_awareness_volume">Conversation Awareness Volume</string>
     <string name="quick_settings_tile">Quick Settings Tile</string>
     <string name="open_dialog_for_controlling">Open dialog for controlling</string>

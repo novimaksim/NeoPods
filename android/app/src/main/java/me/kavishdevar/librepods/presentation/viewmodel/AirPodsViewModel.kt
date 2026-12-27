@@ -78,6 +78,7 @@ data class AirPodsUiState(
     val version3: String = "",
 
     val headTrackingActive: Boolean = false,
+    val headTrackingPaused: Boolean = false,
     val headGesturesEnabled: Boolean = true,
 
     val eqData: FloatArray = floatArrayOf(),
@@ -573,10 +574,22 @@ class AirPodsViewModel(
 
     fun startHeadTracking() {
         service.startHeadTracking()
-        _uiState.update { it.copy(headTrackingActive = true) }
+        _uiState.update { it.copy(headTrackingActive = true, headTrackingPaused = false) }
     }
 
     fun stopHeadTracking() {
+        service.stopHeadTracking()
+        _uiState.update { it.copy(headTrackingActive = false, headTrackingPaused = true) }
+    }
+
+    fun onHeadTrackingScreenEnter() {
+        if (_uiState.value.headTrackingPaused || _uiState.value.headTrackingActive) return
+        service.startHeadTracking()
+        _uiState.update { it.copy(headTrackingActive = true) }
+    }
+
+    fun onHeadTrackingScreenExit() {
+        if (!_uiState.value.headTrackingActive) return
         service.stopHeadTracking()
         _uiState.update { it.copy(headTrackingActive = false) }
     }

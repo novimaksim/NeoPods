@@ -8,5 +8,9 @@
     <color name="widget_row_track">@android:color/system_accent1_900</color>
     <color name="widget_on_accent">@android:color/system_accent1_900</color>
     <color name="widget_track">#49454F</color>
+    <color name="widget_button">#2B2930</color>
+    <color name="widget_button_pressed">#3B3844</color>
+    <color name="widget_button_checked">@android:color/system_accent1_900</color>
+    <color name="widget_button_checked_pressed">#1B3448</color>
     <color name="colorBackground">#0B0B0B</color>
 </resources>

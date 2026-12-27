@@ -4,7 +4,7 @@
     android:id="@+id/battery_widget"
     style="@style/Widget.LibrePods.AppWidget.Container"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="vertical"
     android:padding="8dp"
@@ -14,7 +14,8 @@
     <FrameLayout
         android:id="@+id/phone_battery_widget_container"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:background="@drawable/widget_row_background">
 
         <ProgressBar
@@ -35,8 +36,8 @@
             android:paddingHorizontal="8dp">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/smartphone"
                 android:tint="@color/widget_text" />
@@ -45,23 +46,24 @@
                 android:id="@+id/phone_battery_widget"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="end"
                 android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="100%"
                 android:textColor="@color/widget_accent"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
 
             <ImageView
                 android:id="@+id/phone_charging_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/widget_charge_badge"
                 android:importantForAccessibility="no"
-                android:padding="4dp"
+                android:padding="3.5dp"
                 android:src="@drawable/ic_power"
                 android:tint="@color/widget_on_accent"
                 android:visibility="gone" />
@@ -70,8 +72,9 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="0dp"
         android:layout_marginTop="4dp"
+        android:layout_weight="1"
         android:background="@drawable/widget_row_background">
 
         <ProgressBar
@@ -92,8 +95,8 @@
             android:paddingHorizontal="8dp">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_left_notification"
                 android:tint="@color/widget_text" />
@@ -102,23 +105,24 @@
                 android:id="@+id/left_battery_widget"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="end"
                 android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="100%"
                 android:textColor="@color/widget_accent"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
 
             <ImageView
                 android:id="@+id/left_charging_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/widget_charge_badge"
                 android:importantForAccessibility="no"
-                android:padding="4dp"
+                android:padding="3.5dp"
                 android:src="@drawable/ic_power"
                 android:tint="@color/widget_on_accent"
                 android:visibility="gone" />
@@ -127,8 +131,9 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="0dp"
         android:layout_marginTop="4dp"
+        android:layout_weight="1"
         android:background="@drawable/widget_row_background">
 
         <ProgressBar
@@ -149,8 +154,8 @@
             android:paddingHorizontal="8dp">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_right_notification"
                 android:tint="@color/widget_text" />
@@ -159,23 +164,24 @@
                 android:id="@+id/right_battery_widget"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="end"
                 android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="100%"
                 android:textColor="@color/widget_accent"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
 
             <ImageView
                 android:id="@+id/right_charging_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/widget_charge_badge"
                 android:importantForAccessibility="no"
-                android:padding="4dp"
+                android:padding="3.5dp"
                 android:src="@drawable/ic_power"
                 android:tint="@color/widget_on_accent"
                 android:visibility="gone" />
@@ -184,8 +190,9 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="0dp"
         android:layout_marginTop="4dp"
+        android:layout_weight="1"
         android:background="@drawable/widget_row_background">
 
         <ProgressBar
@@ -206,8 +213,8 @@
             android:paddingHorizontal="8dp">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_case_notification"
                 android:tint="@color/widget_text" />
@@ -216,23 +223,24 @@
                 android:id="@+id/case_battery_widget"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="end"
                 android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="100%"
                 android:textColor="@color/widget_accent"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
 
             <ImageView
                 android:id="@+id/case_charging_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/widget_charge_badge"
                 android:importantForAccessibility="no"
-                android:padding="4dp"
+                android:padding="3.5dp"
                 android:src="@drawable/ic_power"
                 android:tint="@color/widget_on_accent"
                 android:visibility="gone" />

@@ -105,11 +105,12 @@ import kotlin.math.roundToInt
 fun HeadTrackingScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Unit) {
     val state by viewModel.uiState.collectAsState()
     DisposableEffect(Unit) {
-        viewModel.startHeadTracking()
+        viewModel.onHeadTrackingScreenEnter()
         onDispose {
-            viewModel.stopHeadTracking()
+            viewModel.onHeadTrackingScreenExit()
         }
     }
+    val paused = state.headTrackingPaused
     val isDarkTheme = isSystemInDarkTheme()
     if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
     val textColor = if (isDarkTheme) Color.White else Color.Black
@@ -183,7 +184,7 @@ fun HeadTrackingScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Un
                 ),
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 8.dp)
             )
-            HeadPositionCard()
+            HeadPositionCard(paused)
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -197,7 +198,7 @@ fun HeadTrackingScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Un
                 ),
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 8.dp)
             )
-            Plot()
+            Plot(paused)
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -289,9 +290,10 @@ fun HeadTrackingScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Un
 }
 
 @Composable
-private fun <T> rememberThrottledValue(flow: StateFlow<T>, intervalMs: Long = 33L): T {
+private fun <T> rememberThrottledValue(flow: StateFlow<T>, paused: Boolean, intervalMs: Long = 33L): T {
     val state = remember { mutableStateOf(flow.value) }
-    LaunchedEffect(flow) {
+    LaunchedEffect(flow, paused) {
+        if (paused) return@LaunchedEffect
         var lastUpdate = 0L
         flow.collect { value ->
             val now = SystemClock.uptimeMillis()
@@ -305,8 +307,8 @@ private fun <T> rememberThrottledValue(flow: StateFlow<T>, intervalMs: Long = 33
 }
 
 @Composable
-private fun HeadPositionCard() {
-    val orientation = rememberThrottledValue(HeadTracking.orientation)
+private fun HeadPositionCard(paused: Boolean) {
+    val orientation = rememberThrottledValue(HeadTracking.orientation, paused)
     val darkTheme = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
@@ -420,8 +422,8 @@ private fun HeadPositionCard() {
 }
 
 @Composable
-private fun Plot() {
-    val acceleration = rememberThrottledValue(HeadTracking.acceleration)
+private fun Plot(paused: Boolean) {
+    val acceleration = rememberThrottledValue(HeadTracking.acceleration, paused)
     val maxPoints = 100
     val points = remember { mutableStateListOf<Pair<Float, Float>>() }
     val darkTheme = isSystemInDarkTheme()

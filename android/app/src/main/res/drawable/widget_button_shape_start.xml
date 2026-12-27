@@ -1,16 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#3D3B40" />
-            <corners android:topLeftRadius="24dp" android:topRightRadius="4dp" android:bottomLeftRadius="24dp" android:bottomRightRadius="4dp" />
-            <padding android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp" />
+            <solid android:color="@color/widget_button_pressed" />
+            <corners android:topLeftRadius="28dp" android:topRightRadius="6dp" android:bottomLeftRadius="28dp" android:bottomRightRadius="6dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#49474E" />
-            <corners android:topLeftRadius="24dp" android:topRightRadius="4dp" android:bottomLeftRadius="24dp" android:bottomRightRadius="4dp" />
-            <padding android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp" />
+            <solid android:color="@color/widget_button" />
+            <corners android:topLeftRadius="28dp" android:topRightRadius="6dp" android:bottomLeftRadius="28dp" android:bottomRightRadius="6dp" />
         </shape>
     </item>
 </selector>

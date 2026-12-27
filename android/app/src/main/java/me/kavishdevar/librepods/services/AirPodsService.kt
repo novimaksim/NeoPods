@@ -61,6 +61,7 @@ import android.telecom.TelecomManager
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.util.Log
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -102,6 +103,7 @@ import me.kavishdevar.librepods.data.StemAction
 import me.kavishdevar.librepods.data.XposedRemotePrefProvider
 import me.kavishdevar.librepods.data.isHeadTrackingData
 import me.kavishdevar.librepods.presentation.overlays.IslandType
+import me.kavishdevar.librepods.presentation.overlays.CompactBannerWindow
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.PopupWindow
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
@@ -1684,11 +1686,25 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         otherDeviceName: String? = null
     ) {
         Log.d(TAG, "Showing island window")
-        if (!sharedPreferences.getBoolean("show_island_popup", true)) {
+        val popupStyle = sharedPreferences.getString("connection_popup_style", null)
+            ?: if (sharedPreferences.getBoolean("show_island_popup", true)) "island" else "off"
+        if (popupStyle == "off") {
             return
         }
         if (!Settings.canDrawOverlays(service)) {
             Log.d(TAG, "No permission for SYSTEM_ALERT_WINDOW")
+            return
+        }
+        if (popupStyle == "banner") {
+            CoroutineScope(Dispatchers.Main).launch {
+                CompactBannerWindow(service.applicationContext).show(
+                    sharedPreferences.getString("name", "AirPods Pro").toString(),
+                    batteryPercentage,
+                    type,
+                    reversed,
+                    otherDeviceName
+                )
+            }
             return
         }
         CoroutineScope(Dispatchers.Main).launch {
@@ -1923,71 +1939,52 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             status == BatteryStatus.CHARGING || status == BatteryStatus.OPTIMIZED_CHARGING
 
         fun buildRemoteViews(layoutId: Int): RemoteViews =
-            RemoteViews(packageName, layoutId).also { it ->
-                it.setOnClickPendingIntent(R.id.battery_widget, openActivityIntent)
+            RemoteViews(packageName, layoutId).also { views ->
+                views.setOnClickPendingIntent(R.id.battery_widget, openActivityIntent)
 
-                it.setTextViewText(R.id.left_battery_widget, leftBattery?.let {
-                    "${it.level}%"
-                } ?: "")
-                it.setProgressBar(
-                    R.id.left_battery_progress, 100, leftBattery?.level ?: 0, false
-                )
-                it.setViewVisibility(
-                    R.id.left_charging_icon,
-                    if (isCharging(leftBattery?.status)) View.VISIBLE else View.GONE
-                )
+                fun bindDevice(textId: Int, progressId: Int, badgeId: Int, battery: Battery?) {
+                    views.setTextViewText(textId, battery?.let { "${it.level}%" } ?: "—")
+                    views.setProgressBar(progressId, 100, battery?.level ?: 0, false)
+                    views.setViewVisibility(
+                        badgeId,
+                        if (isCharging(battery?.status)) View.VISIBLE else View.GONE
+                    )
+                }
 
-                it.setTextViewText(R.id.right_battery_widget, rightBattery?.let {
-                    "${it.level}%"
-                } ?: "")
-                it.setProgressBar(
-                    R.id.right_battery_progress, 100, rightBattery?.level ?: 0, false
-                )
-                it.setViewVisibility(
-                    R.id.right_charging_icon,
-                    if (isCharging(rightBattery?.status)) View.VISIBLE else View.GONE
-                )
+                bindDevice(R.id.left_battery_widget, R.id.left_battery_progress, R.id.left_charging_icon, leftBattery)
+                bindDevice(R.id.right_battery_widget, R.id.right_battery_progress, R.id.right_charging_icon, rightBattery)
+                bindDevice(R.id.case_battery_widget, R.id.case_battery_progress, R.id.case_charging_icon, caseBattery)
 
-                it.setTextViewText(R.id.case_battery_widget, caseBattery?.let {
-                    "${it.level}%"
-                } ?: "")
-                it.setProgressBar(
-                    R.id.case_battery_progress, 100, caseBattery?.level ?: 0, false
-                )
-                it.setViewVisibility(
-                    R.id.case_charging_icon,
-                    if (isCharging(caseBattery?.status)) View.VISIBLE else View.GONE
-                )
-
-                it.setViewVisibility(
+                views.setViewVisibility(
                     R.id.phone_battery_widget_container,
                     if (widgetMobileBatteryEnabled) View.VISIBLE else View.GONE
                 )
                 if (widgetMobileBatteryEnabled) {
-                    it.setTextViewText(
+                    views.setTextViewText(
                         R.id.phone_battery_widget, "$phoneBatteryLevel%"
                     )
-                    it.setViewVisibility(
+                    views.setViewVisibility(
                         R.id.phone_charging_icon,
                         if (phoneCharging) View.VISIBLE else View.GONE
                     )
-                    it.setProgressBar(
+                    views.setProgressBar(
                         R.id.phone_battery_progress, 100, phoneBatteryLevel, false
                     )
                 }
             }
 
-        for (widgetId in widgetIds) {
-            val options = appWidgetManager.getAppWidgetOptions(widgetId)
-            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        // Размерные ведра под сетку лаунчера: узкий/широкий × минимальный/короткий/высокий.
+        val viewMapping: Map<SizeF, RemoteViews> = mapOf(
+            SizeF(110f, 40f) to buildRemoteViews(R.layout.battery_widget_tiles_micro),
+            SizeF(110f, 70f) to buildRemoteViews(R.layout.battery_widget_tiles),
+            SizeF(110f, 160f) to buildRemoteViews(R.layout.battery_widget_rows_narrow),
+            SizeF(200f, 40f) to buildRemoteViews(R.layout.battery_widget_compact_micro),
+            SizeF(200f, 70f) to buildRemoteViews(R.layout.battery_widget_compact),
+            SizeF(200f, 160f) to buildRemoteViews(R.layout.battery_widget)
+        )
 
-            val layoutId = when {
-                minHeight in 1 until 150 -> R.layout.battery_widget_compact
-                minWidth in 1 until 180 -> R.layout.battery_widget_rows_narrow
-                else -> R.layout.battery_widget
-            }
-            appWidgetManager.updateAppWidget(widgetId, buildRemoteViews(layoutId))
+        for (widgetId in widgetIds) {
+            appWidgetManager.updateAppWidget(widgetId, RemoteViews(viewMapping))
         }
     }
 
@@ -2004,54 +2001,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val appWidgetManager = AppWidgetManager.getInstance(this)
         val componentName = ComponentName(this, NoiseControlWidget::class.java)
         val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
-        val remoteViews = RemoteViews(packageName, R.layout.listening_mode_widget).also { it ->
-            val ancStatus = ancNotification.status
-            val allowOffModeValue =
-                aacpManager.controlCommandStatusList.find { it.identifier == AACPManager.Companion.ControlCommandIdentifiers.ALLOW_OFF_OPTION }
-            val allowOffMode =
-                allowOffModeValue?.value?.takeIf { it.isNotEmpty() }?.get(0) == 0x01.toByte() || sharedPreferences.getBoolean("off_listening_mode", true)
-            it.setInt(
-                R.id.widget_off_button,
-                "setBackgroundResource",
-                if (ancStatus == 1) R.drawable.widget_button_checked_shape_start else R.drawable.widget_button_shape_start
-            )
-            it.setInt(
-                R.id.widget_transparency_button,
-                "setBackgroundResource",
-                if (ancStatus == 3) (if (allowOffMode) R.drawable.widget_button_checked_shape_middle else R.drawable.widget_button_checked_shape_start) else (if (allowOffMode) R.drawable.widget_button_shape_middle else R.drawable.widget_button_shape_start)
-            )
-            it.setInt(
-                R.id.widget_adaptive_button,
-                "setBackgroundResource",
-                if (ancStatus == 4) R.drawable.widget_button_checked_shape_middle else R.drawable.widget_button_shape_middle
-            )
-            it.setInt(
-                R.id.widget_anc_button,
-                "setBackgroundResource",
-                if (ancStatus == 2) R.drawable.widget_button_checked_shape_end else R.drawable.widget_button_shape_end
-            )
-            it.setViewVisibility(
-                R.id.widget_off_button, if (allowOffMode) View.VISIBLE else View.GONE
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                it.setViewLayoutMargin(
-                    R.id.widget_transparency_button,
-                    RemoteViews.MARGIN_START,
-                    if (allowOffMode) 2f else 12f,
-                    TypedValue.COMPLEX_UNIT_DIP
-                )
-            } else {
-                it.setViewPadding(
-                    R.id.widget_transparency_button,
-                    if (allowOffMode) 2.dpToPx() else 12.dpToPx(),
-                    12.dpToPx(),
-                    2.dpToPx(),
-                    12.dpToPx()
-                )
-            }
-        }
+        if (widgetIds.isEmpty()) return
 
-        appWidgetManager.updateAppWidget(widgetIds, remoteViews)
+        val ancStatus = ancNotification.status
+        val allowOffModeValue =
+            aacpManager.controlCommandStatusList.find { it.identifier == AACPManager.Companion.ControlCommandIdentifiers.ALLOW_OFF_OPTION }
+        val allowOffMode =
+            allowOffModeValue?.value?.takeIf { it.isNotEmpty() }?.get(0) == 0x01.toByte() || sharedPreferences.getBoolean("off_listening_mode", true)
+
+        val viewMapping = NoiseControlWidget.buildSizeMap(this, ancStatus, allowOffMode)
+        for (widgetId in widgetIds) {
+            appWidgetManager.updateAppWidget(widgetId, RemoteViews(viewMapping))
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)

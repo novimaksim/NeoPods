@@ -173,12 +173,28 @@ fun AppSettingsScreen(
                     checked = state.showBottomSheetPopup,
                     onCheckedChange = viewModel::setShowBottomSheetPopup,
                 )
+            }
 
-                StyledToggle(
-                    label = stringResource(R.string.show_island_popup),
-                    description = stringResource(R.string.show_island_popup_description),
-                    checked = state.showIslandPopup,
-                    onCheckedChange = viewModel::setShowIslandPopup,
+            StyledList(
+                title = stringResource(R.string.connection_popup_style),
+                description = stringResource(R.string.connection_popup_style_description)
+            ) {
+                StyledListItem(
+                    name = stringResource(R.string.popup_style_dynamic_island),
+                    description = stringResource(R.string.popup_style_dynamic_island_description),
+                    selected = state.connectionPopupStyle == "island",
+                    onClick = { viewModel.setConnectionPopupStyle("island") }
+                )
+                StyledListItem(
+                    name = stringResource(R.string.popup_style_compact_banner),
+                    description = stringResource(R.string.popup_style_compact_banner_description),
+                    selected = state.connectionPopupStyle == "banner",
+                    onClick = { viewModel.setConnectionPopupStyle("banner") }
+                )
+                StyledListItem(
+                    name = stringResource(R.string.popup_style_off),
+                    selected = state.connectionPopupStyle == "off",
+                    onClick = { viewModel.setConnectionPopupStyle("off") }
                 )
             }
 

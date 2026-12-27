@@ -34,7 +34,7 @@ data class AppSettingsUiState(
     val isPremium: Boolean = false,
     val connectionSuccessful: Boolean = false,
     val showBottomSheetPopup: Boolean = true,
-    val showIslandPopup: Boolean = true,
+    val connectionPopupStyle: String = "island",
     val m3eEnabled: Boolean = false
 )
 
@@ -90,7 +90,8 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
                 vendorIdHook = xposedRemotePref.getBoolean("vendor_id_hook", false),
                 connectionSuccessful = sharedPreferences.getBoolean("connection_successful", false),
                 showBottomSheetPopup = sharedPreferences.getBoolean("show_bottom_sheet_popup", true),
-                showIslandPopup = sharedPreferences.getBoolean("show_island_popup", true),
+                connectionPopupStyle = sharedPreferences.getString("connection_popup_style", null)
+                    ?: if (sharedPreferences.getBoolean("show_island_popup", true)) "island" else "off",
                 m3eEnabled = sharedPreferences.getBoolean("m3e_enabled", true)
             )
         }
@@ -187,9 +188,12 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update { it.copy(showBottomSheetPopup = enabled) }
     }
 
-    fun setShowIslandPopup(enabled: Boolean) {
-        sharedPreferences.edit { putBoolean("show_island_popup", enabled) }
-        _uiState.update { it.copy(showIslandPopup = enabled) }
+    fun setConnectionPopupStyle(style: String) {
+        sharedPreferences.edit {
+            putString("connection_popup_style", style)
+            putBoolean("show_island_popup", style != "off")
+        }
+        _uiState.update { it.copy(connectionPopupStyle = style) }
     }
 
     fun setm3eEnabled(enabled: Boolean) {

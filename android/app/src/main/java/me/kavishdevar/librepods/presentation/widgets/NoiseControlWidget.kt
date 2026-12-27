@@ -26,6 +26,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.AACPManager
@@ -38,43 +40,30 @@ class NoiseControlWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        val views = RemoteViews(context.packageName, R.layout.listening_mode_widget)
+        val service = ServiceManager.getService()
+        if (service != null) {
+            service.updateNoiseControlWidget()
+            return
+        }
+        val mapping = buildSizeMap(context, ancStatus = 0, allowOffMode = true)
+        for (widgetId in appWidgetIds) {
+            appWidgetManager.updateAppWidget(widgetId, RemoteViews(mapping))
+        }
+    }
 
-        val offIntent = Intent(context, NoiseControlWidget::class.java).apply {
-            action = "ACTION_SET_ANC_MODE"
-            putExtra("ANC_MODE", 1)
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        val service = ServiceManager.getService()
+        if (service != null) {
+            service.updateNoiseControlWidget()
+        } else {
+            val mapping = buildSizeMap(context, ancStatus = 0, allowOffMode = true)
+            appWidgetManager.updateAppWidget(appWidgetId, RemoteViews(mapping))
         }
-        val transparencyIntent = Intent(context, NoiseControlWidget::class.java).apply {
-            action = "ACTION_SET_ANC_MODE"
-            putExtra("ANC_MODE", 3)
-        }
-        val adaptiveIntent = Intent(context, NoiseControlWidget::class.java).apply {
-            action = "ACTION_SET_ANC_MODE"
-            putExtra("ANC_MODE", 4)
-        }
-        val ancIntent = Intent(context, NoiseControlWidget::class.java).apply {
-            action = "ACTION_SET_ANC_MODE"
-            putExtra("ANC_MODE", 2)
-        }
-
-        views.setOnClickPendingIntent(
-            R.id.widget_off_button,
-            PendingIntent.getBroadcast(context, 0, offIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_transparency_button,
-            PendingIntent.getBroadcast(context, 1, transparencyIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_adaptive_button,
-            PendingIntent.getBroadcast(context, 2, adaptiveIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_anc_button,
-            PendingIntent.getBroadcast(context, 3, ancIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        )
-        ServiceManager.getService()?.updateNoiseControlWidget()
-        appWidgetManager.updateAppWidget(appWidgetIds, views)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -89,11 +78,74 @@ class NoiseControlWidget : AppWidgetProvider() {
                 return
             }
 
-             service.aacpManager
+            service.aacpManager
                 .sendControlCommand(
                     AACPManager.Companion.ControlCommandIdentifiers.LISTENING_MODE.value,
                     mode.toByte()
                 )
+        }
+    }
+
+    companion object {
+        fun buildSizeMap(
+            context: Context,
+            ancStatus: Int,
+            allowOffMode: Boolean
+        ): Map<SizeF, RemoteViews> = mapOf(
+            SizeF(110f, 40f) to buildRemoteViews(context, R.layout.listening_mode_widget_icons_compact, ancStatus, allowOffMode),
+            SizeF(110f, 70f) to buildRemoteViews(context, R.layout.listening_mode_widget_icons, ancStatus, allowOffMode),
+            SizeF(240f, 40f) to buildRemoteViews(context, R.layout.listening_mode_widget_wide_compact, ancStatus, allowOffMode),
+            SizeF(240f, 70f) to buildRemoteViews(context, R.layout.listening_mode_widget, ancStatus, allowOffMode)
+        )
+
+        private fun modePendingIntent(context: Context, requestCode: Int, mode: Int): PendingIntent {
+            val intent = Intent(context, NoiseControlWidget::class.java).apply {
+                action = "ACTION_SET_ANC_MODE"
+                putExtra("ANC_MODE", mode)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun buildRemoteViews(
+            context: Context,
+            layoutId: Int,
+            ancStatus: Int,
+            allowOffMode: Boolean
+        ): RemoteViews = RemoteViews(context.packageName, layoutId).also { views ->
+            views.setOnClickPendingIntent(R.id.widget_off_button, modePendingIntent(context, 0, 1))
+            views.setOnClickPendingIntent(R.id.widget_transparency_button, modePendingIntent(context, 1, 3))
+            views.setOnClickPendingIntent(R.id.widget_adaptive_button, modePendingIntent(context, 2, 4))
+            views.setOnClickPendingIntent(R.id.widget_anc_button, modePendingIntent(context, 3, 2))
+
+            views.setInt(
+                R.id.widget_off_button,
+                "setBackgroundResource",
+                if (ancStatus == 1) R.drawable.widget_button_checked_shape_start else R.drawable.widget_button_shape_start
+            )
+            views.setInt(
+                R.id.widget_transparency_button,
+                "setBackgroundResource",
+                if (ancStatus == 3) (if (allowOffMode) R.drawable.widget_button_checked_shape_middle else R.drawable.widget_button_checked_shape_start) else (if (allowOffMode) R.drawable.widget_button_shape_middle else R.drawable.widget_button_shape_start)
+            )
+            views.setInt(
+                R.id.widget_adaptive_button,
+                "setBackgroundResource",
+                if (ancStatus == 4) R.drawable.widget_button_checked_shape_middle else R.drawable.widget_button_shape_middle
+            )
+            views.setInt(
+                R.id.widget_anc_button,
+                "setBackgroundResource",
+                if (ancStatus == 2) R.drawable.widget_button_checked_shape_end else R.drawable.widget_button_shape_end
+            )
+            views.setViewVisibility(
+                R.id.widget_off_button,
+                if (allowOffMode) View.VISIBLE else View.GONE
+            )
         }
     }
 }

@@ -10,6 +10,10 @@
     <color name="widget_row_track">@android:color/system_accent1_100</color>
     <color name="widget_on_accent">@android:color/system_accent1_0</color>
     <color name="widget_track">#CAC4D0</color>
+    <color name="widget_button">#E7E0EC</color>
+    <color name="widget_button_pressed">#DAD3E4</color>
+    <color name="widget_button_checked">@android:color/system_accent1_100</color>
+    <color name="widget_button_checked_pressed">#C9DDF8</color>
     <color name="light_blue_50">#FFE1F5FE</color>
     <color name="light_blue_200">#FF81D4FA</color>
     <color name="light_blue_600">#FF039BE5</color>
