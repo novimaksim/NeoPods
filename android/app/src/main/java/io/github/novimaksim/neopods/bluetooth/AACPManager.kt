@@ -50,6 +50,7 @@ class AACPManager {
             const val PROXIMITY_KEYS_RSP: Byte = 0x31
             const val STEM_PRESS: Byte = 0x19
             const val HEADPHONE_ACCOMMODATION: Byte = 0x53
+            const val CONNECTED_DEVICES_REQ: Byte = 0x2D
             const val CONNECTED_DEVICES: Byte = 0x2E // TiPi 1
             const val AUDIO_SOURCE: Byte = 0x0E // TiPi 2
             const val SMART_ROUTING: Byte = 0x10
@@ -617,6 +618,11 @@ class AACPManager {
 
     fun sendNotificationRequest(): Boolean {
         return sendDataPacket(createRequestNotificationPacket())
+    }
+
+    fun sendConnectedDevicesRequest(): Boolean {
+        Log.d(TAG, "Requesting connected devices list")
+        return sendDataPacket(byteArrayOf(Opcodes.CONNECTED_DEVICES_REQ, 0x00))
     }
 
     fun createRequestNotificationPacket(): ByteArray {
