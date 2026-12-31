@@ -40,7 +40,7 @@
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/smartphone"
-                android:tint="@color/widget_text" />
+                android:tint="@color/widget_on_row_track" />
 
             <TextView
                 android:id="@+id/phone_battery_widget"
@@ -53,7 +53,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="100%"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="13sp" />
 
             <ImageView
@@ -99,7 +99,7 @@
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_left_notification"
-                android:tint="@color/widget_text" />
+                android:tint="@color/widget_on_row_track" />
 
             <TextView
                 android:id="@+id/left_battery_widget"
@@ -112,7 +112,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="100%"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="13sp" />
 
             <ImageView
@@ -158,7 +158,7 @@
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_right_notification"
-                android:tint="@color/widget_text" />
+                android:tint="@color/widget_on_row_track" />
 
             <TextView
                 android:id="@+id/right_battery_widget"
@@ -171,7 +171,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="100%"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="13sp" />
 
             <ImageView
@@ -217,7 +217,7 @@
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_case_notification"
-                android:tint="@color/widget_text" />
+                android:tint="@color/widget_on_row_track" />
 
             <TextView
                 android:id="@+id/case_battery_widget"
@@ -230,7 +230,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="100%"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="13sp" />
 
             <ImageView

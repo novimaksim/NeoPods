@@ -470,20 +470,34 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 )
 
                 // AirPods state-based takeover
-                if (!contains("takeover_when_disconnected")) putBoolean(
-                    "takeover_when_disconnected", false
-                )
-                if (!contains("takeover_when_idle")) putBoolean("takeover_when_idle", false)
-                if (!contains("takeover_when_music")) putBoolean("takeover_when_music", false)
+                // Older builds stored all-false defaults, which disabled auto-connect completely.
+                if (!contains("takeover_defaults_migrated")) {
+                    val anyTakeoverConfigured = listOf(
+                        "takeover_when_disconnected",
+                        "takeover_when_idle",
+                        "takeover_when_music",
+                        "takeover_when_call",
+                        "takeover_when_ringing_call",
+                        "takeover_when_media_start"
+                    ).any { getBoolean(it, false) }
+                    if (!anyTakeoverConfigured) {
+                        putBoolean("takeover_when_disconnected", true)
+                        putBoolean("takeover_when_idle", true)
+                        putBoolean("takeover_when_music", true)
+                        putBoolean("takeover_when_call", false)
+                        putBoolean("takeover_when_ringing_call", true)
+                        putBoolean("takeover_when_media_start", true)
+                    }
+                    putBoolean("takeover_defaults_migrated", true)
+                }
+                if (!contains("takeover_when_disconnected")) putBoolean("takeover_when_disconnected", true)
+                if (!contains("takeover_when_idle")) putBoolean("takeover_when_idle", true)
+                if (!contains("takeover_when_music")) putBoolean("takeover_when_music", true)
                 if (!contains("takeover_when_call")) putBoolean("takeover_when_call", false)
 
                 // Phone state-based takeover
-                if (!contains("takeover_when_ringing_call")) putBoolean(
-                    "takeover_when_ringing_call", false
-                )
-                if (!contains("takeover_when_media_start")) putBoolean(
-                    "takeover_when_media_start", false
-                )
+                if (!contains("takeover_when_ringing_call")) putBoolean("takeover_when_ringing_call", true)
+                if (!contains("takeover_when_media_start")) putBoolean("takeover_when_media_start", true)
 
                 if (!contains("adaptive_strength")) putInt("adaptive_strength", 51)
                 if (!contains("tone_volume")) putInt("tone_volume", 75)
@@ -701,6 +715,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     aacpManager.disconnected()
                     BluetoothConnectionManager.aacpSocket = null
                     BluetoothConnectionManager.attSocket = null
+                    updateBatteryWidget()
                 }
             }
         }
@@ -941,6 +956,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     MediaController.recentlyLostOwnership = true
                     Handler(Looper.getMainLooper()).postDelayed({
                         MediaController.recentlyLostOwnership = false
+                        if (MediaController.getMusicActive() && !MediaController.pausedWhileTakingOver &&
+                            config.takeoverWhenMediaStart
+                        ) {
+                            Log.d(TAG, "Music started while ownership was lost; retrying take over")
+                            takeOver("music")
+                        }
                     }, 3000)
                     Log.d(TAG, "ownership lost")
                     MediaController.sendPause()
@@ -1379,18 +1400,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
             // AirPods state-based takeover
             takeoverWhenDisconnected = sharedPreferences.getBoolean(
-                "takeover_when_disconnected", false
+                "takeover_when_disconnected", true
             ),
-            takeoverWhenIdle = sharedPreferences.getBoolean("takeover_when_idle", false),
-            takeoverWhenMusic = sharedPreferences.getBoolean("takeover_when_music", false),
+            takeoverWhenIdle = sharedPreferences.getBoolean("takeover_when_idle", true),
+            takeoverWhenMusic = sharedPreferences.getBoolean("takeover_when_music", true),
             takeoverWhenCall = sharedPreferences.getBoolean("takeover_when_call", false),
 
             // Phone state-based takeover
             takeoverWhenRingingCall = sharedPreferences.getBoolean(
-                "takeover_when_ringing_call", false
+                "takeover_when_ringing_call", true
             ),
             takeoverWhenMediaStart = sharedPreferences.getBoolean(
-                "takeover_when_media_start", false
+                "takeover_when_media_start", true
             ),
 
             // Stem actions
@@ -1499,8 +1520,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 preferences.getBoolean(key, true)
 
             "takeover_when_idle" -> config.takeoverWhenIdle = preferences.getBoolean(key, true)
-            "takeover_when_music" -> config.takeoverWhenMusic = preferences.getBoolean(key, false)
-            "takeover_when_call" -> config.takeoverWhenCall = preferences.getBoolean(key, true)
+            "takeover_when_music" -> config.takeoverWhenMusic = preferences.getBoolean(key, true)
+            "takeover_when_call" -> config.takeoverWhenCall = preferences.getBoolean(key, false)
 
             // Phone state-based takeover
             "takeover_when_ringing_call" -> config.takeoverWhenRingingCall =
@@ -1915,19 +1936,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
         if (widgetIds.isEmpty()) return
 
-        val openActivityIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val leftBattery =
-            batteryNotification.getBattery().find { it.component == BatteryComponent.LEFT }
-        val rightBattery =
-            batteryNotification.getBattery().find { it.component == BatteryComponent.RIGHT }
-        val caseBattery =
-            batteryNotification.getBattery().find { it.component == BatteryComponent.CASE }
+        // Never show stale levels: only render AirPods battery while the AACP socket is actually connected.
+        val connected = isAirPodsConnectedToPhone()
+        val batteryList = if (connected) batteryNotification.getBattery() else emptyList()
+        val leftBattery = batteryList.find { it.component == BatteryComponent.LEFT }
+        val rightBattery = batteryList.find { it.component == BatteryComponent.RIGHT }
+        val caseBattery = batteryList.find { it.component == BatteryComponent.CASE }
 
         val batteryManager = getSystemService(BatteryManager::class.java)
         val phoneBatteryLevel =
@@ -1935,71 +1949,21 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val phoneCharging =
             batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING
 
-        fun isCharging(status: Int?): Boolean =
-            status == BatteryStatus.CHARGING || status == BatteryStatus.OPTIMIZED_CHARGING
-
-        fun buildRemoteViews(layoutId: Int): RemoteViews =
-            RemoteViews(packageName, layoutId).also { views ->
-                views.setOnClickPendingIntent(R.id.battery_widget, openActivityIntent)
-
-                val disconnectedText =
-                    if (layoutId == R.layout.battery_widget || layoutId == R.layout.battery_widget_large) {
-                        getString(R.string.widget_disconnected)
-                    } else {
-                        "—"
-                    }
-
-                fun bindDevice(textId: Int, progressId: Int, badgeId: Int, battery: Battery?) {
-                    val available = battery?.takeIf { it.status != BatteryStatus.DISCONNECTED }
-                    views.setTextViewText(textId, available?.let { "${it.level}%" } ?: disconnectedText)
-                    views.setProgressBar(progressId, 100, available?.level ?: 0, false)
-                    views.setViewVisibility(
-                        progressId,
-                        if (available != null) View.VISIBLE else View.GONE
-                    )
-                    views.setViewVisibility(
-                        badgeId,
-                        if (available != null && isCharging(available.status)) View.VISIBLE else View.GONE
-                    )
-                }
-
-                bindDevice(R.id.left_battery_widget, R.id.left_battery_progress, R.id.left_charging_icon, leftBattery)
-                bindDevice(R.id.right_battery_widget, R.id.right_battery_progress, R.id.right_charging_icon, rightBattery)
-                bindDevice(R.id.case_battery_widget, R.id.case_battery_progress, R.id.case_charging_icon, caseBattery)
-
-                views.setViewVisibility(
-                    R.id.phone_battery_widget_container,
-                    if (widgetMobileBatteryEnabled) View.VISIBLE else View.GONE
-                )
-                if (widgetMobileBatteryEnabled) {
-                    views.setTextViewText(
-                        R.id.phone_battery_widget, "$phoneBatteryLevel%"
-                    )
-                    views.setViewVisibility(
-                        R.id.phone_charging_icon,
-                        if (phoneCharging) View.VISIBLE else View.GONE
-                    )
-                    views.setProgressBar(
-                        R.id.phone_battery_progress, 100, phoneBatteryLevel, false
-                    )
-                }
-            }
-
-        // Размерные ведра под сетку лаунчера: узкий/широкий × минимальный/короткий/высокий.
-        val viewMapping: Map<SizeF, RemoteViews> = mapOf(
-            SizeF(110f, 40f) to buildRemoteViews(R.layout.battery_widget_tiles_micro),
-            SizeF(110f, 70f) to buildRemoteViews(R.layout.battery_widget_tiles),
-            SizeF(110f, 160f) to buildRemoteViews(R.layout.battery_widget_rows_narrow),
-            SizeF(110f, 280f) to buildRemoteViews(R.layout.battery_widget_rows_narrow_large),
-            SizeF(200f, 40f) to buildRemoteViews(R.layout.battery_widget_compact_micro),
-            SizeF(200f, 70f) to buildRemoteViews(R.layout.battery_widget_compact),
-            SizeF(200f, 160f) to buildRemoteViews(R.layout.battery_widget),
-            SizeF(200f, 280f) to buildRemoteViews(R.layout.battery_widget_large)
+        BatteryWidget.updateWidgets(
+            this,
+            appWidgetManager,
+            widgetIds,
+            leftBattery,
+            rightBattery,
+            caseBattery,
+            phoneBatteryLevel,
+            phoneCharging,
+            widgetMobileBatteryEnabled
         )
+    }
 
-        for (widgetId in widgetIds) {
-            appWidgetManager.updateAppWidget(widgetId, RemoteViews(viewMapping))
-        }
+    private fun isAirPodsConnectedToPhone(): Boolean {
+        return BluetoothConnectionManager.aacpSocket?.isConnected == true
     }
 
     @SuppressLint("MissingPermission")
@@ -2462,16 +2426,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             )
             otherDeviceTookOver = false
         }
-        val ownsConnection = aacpManager.getControlCommandStatus(AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION)?.value?.get(0)?.toInt()
+        val ownsConnection = aacpManager.getControlCommandStatus(AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION)?.value?.firstOrNull()?.toInt()
         Log.d(
             TAG, "owns connection: $ownsConnection"
         )
         if (BluetoothConnectionManager.aacpSocket?.isConnected == true) {
-            if (!XposedRemotePrefProvider.create().getBoolean("vendor_id_hook", false) || ownsConnection == 0) {
-                Log.d(TAG, "not taking over, vendorid is probably not set to apple")
-                return
-            }
-            if (aacpManager.getControlCommandStatus(AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION)?.value[0]?.toInt() != 1 || (aacpManager.audioSource?.mac != localMac && aacpManager.audioSource?.type != AACPManager.Companion.AudioSourceType.NONE)) {
+            val ownsValue = aacpManager.getControlCommandStatus(
+                AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION
+            )?.value?.firstOrNull()?.toInt()
+            val audioFromOther = aacpManager.audioSource?.let {
+                it.type != AACPManager.Companion.AudioSourceType.NONE && it.mac != localMac
+            } == true
+            if (ownsValue != 1 || audioFromOther) {
                 if (disconnectedBecauseReversed) {
                     if (manualTakeOverAfterReversed) {
                         Log.d(TAG, "forcefully taking over despite reverse as user requested")
@@ -2562,18 +2528,19 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             return
         }
 
-        val shouldTakeOver = when (bleManager.getMostRecentStatus()?.connectionState) {
-            "Disconnected" -> config.takeoverWhenDisconnected
-            "Idle" -> config.takeoverWhenIdle
-            "Music" -> config.takeoverWhenMusic
-            "Call" -> config.takeoverWhenCall
-            "Ringing" -> config.takeoverWhenCall
-            "Hanging Up" -> config.takeoverWhenCall
+        val bleState = bleManager.getMostRecentStatus()?.connectionState
+        val shouldTakeOver = when {
+            bleState == null || bleState.startsWith("Unknown") ->
+                config.takeoverWhenDisconnected || config.takeoverWhenIdle
+            bleState == "Disconnected" -> config.takeoverWhenDisconnected
+            bleState == "Idle" -> config.takeoverWhenIdle
+            bleState == "Music" -> config.takeoverWhenMusic
+            bleState == "Call" || bleState == "Ringing" || bleState == "Hanging Up" -> config.takeoverWhenCall
             else -> false
         }
 
         if (!shouldTakeOver) {
-            Log.d(TAG, "Not taking over audio, airpods state takeover disabled")
+            Log.d(TAG, "Not taking over audio, airpods state takeover disabled (state=$bleState)")
             return
         }
 
@@ -2620,6 +2587,37 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 ),
             IslandType.TAKING_OVER
         )
+
+        // AirPods may be connected to another device (iPhone, Mac, etc.).
+        // Once the local AACP socket is up, ask them to hand the connection over to this phone.
+        CoroutineScope(Dispatchers.IO).launch {
+            delay(500)
+            if (!config.bleOnlyMode && localMac.isNotEmpty() &&
+                BluetoothConnectionManager.aacpSocket?.isConnected == true
+            ) {
+                for (attempt in 0 until 4) {
+                    if (aacpManager.connectedDevices.any { it.mac != localMac }) {
+                        Log.d(TAG, "Requesting connection hijack from another device")
+                        aacpManager.sendControlCommand(
+                            AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
+                        )
+                        aacpManager.sendMediaInformataion(localMac)
+                        aacpManager.sendSmartRoutingShowUI(localMac)
+                        aacpManager.sendHijackRequest(localMac)
+                        otherDeviceTookOver = false
+                        break
+                    }
+                    delay(600)
+                }
+            }
+            if (takingOverFor == "music") {
+                delay(500)
+                Log.d(TAG, "Resuming music after taking over from another device")
+                MediaController.sendPlay(replayWhenPaused = true)
+                delay(1000)
+                MediaController.sendPlay(force = true)
+            }
+        }
 
 //        CrossDevice.isAvailable = false
     }

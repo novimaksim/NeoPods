@@ -80,7 +80,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="100%"
-                    android:textColor="@color/widget_accent"
+                    android:textColor="@color/widget_text"
                     android:textSize="9sp" />
             </LinearLayout>
         </FrameLayout>
@@ -146,7 +146,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="100%"
-                    android:textColor="@color/widget_accent"
+                    android:textColor="@color/widget_text"
                     android:textSize="9sp" />
             </LinearLayout>
         </FrameLayout>
@@ -220,7 +220,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="100%"
-                    android:textColor="@color/widget_accent"
+                    android:textColor="@color/widget_text"
                     android:textSize="9sp" />
             </LinearLayout>
         </FrameLayout>
@@ -286,7 +286,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="100%"
-                    android:textColor="@color/widget_accent"
+                    android:textColor="@color/widget_text"
                     android:textSize="9sp" />
             </LinearLayout>
         </FrameLayout>

@@ -30,6 +30,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.RequiresApi
+import io.github.novimaksim.neopods.bluetooth.BluetoothConnectionManager
 import io.github.novimaksim.neopods.services.ServiceManager
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -54,7 +55,12 @@ object MediaController {
     private const val PAUSED_FOR_OTHER_DEVICE_CLEAR_MS = 500L
     private val clearPausedForOtherDeviceRunnable = Runnable {
         pausedForOtherDevice = false
+        lastKnownIsMusicActive = null
         Log.d("MediaController", "Cleared pausedForOtherDevice after timeout, resuming normal playback monitoring")
+        if (!pausedWhileTakingOver && !recentlyLostOwnership && audioManager.isMusicActive) {
+            Log.d("MediaController", "Music is active after other-device pause window; requesting takeOver")
+            ServiceManager.getService()?.takeOver("music")
+        }
     }
 
     private var relativeVolume: Boolean = false
@@ -171,12 +177,16 @@ object MediaController {
             }
 
             if (configs != null && !iPausedTheMedia) {
-                val localMac = ServiceManager.getService()?.localMac ?: return
-                if (localMac == "") return
-                ServiceManager.getService()?.aacpManager?.sendMediaInformataion(
-                    localMac,
-                    isActive
-                )
+                val service = ServiceManager.getService()
+                val localMac = service?.localMac
+                if (service != null && !localMac.isNullOrEmpty() &&
+                    BluetoothConnectionManager.aacpSocket?.isConnected == true
+                ) {
+                    service.aacpManager.sendMediaInformataion(
+                        localMac,
+                        isActive
+                    )
+                }
                 Log.d("MediaController", "User changed media state themselves; will wait for ear detection pause before auto-play")
                 handler.postDelayed({
                     userPlayedTheMedia = audioManager.isMusicActive

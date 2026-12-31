@@ -40,7 +40,7 @@
                 android:layout_height="22dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/smartphone"
-                android:tint="@color/widget_text" />
+                android:tint="@color/widget_on_row_track" />
 
             <TextView
                 android:layout_width="0dp"
@@ -52,7 +52,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Phone"
-                android:textColor="@color/widget_text"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="15sp" />
 
             <TextView
@@ -63,7 +63,7 @@
                 android:gravity="end"
                 android:includeFontPadding="false"
                 android:text="100%"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="15sp" />
 
             <ImageView
@@ -109,7 +109,7 @@
                 android:layout_height="22dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_left_notification"
-                android:tint="@color/widget_text" />
+                android:tint="@color/widget_on_row_track" />
 
             <TextView
                 android:layout_width="0dp"
@@ -121,7 +121,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="@string/left"
-                android:textColor="@color/widget_text"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="15sp" />
 
             <TextView
@@ -132,7 +132,7 @@
                 android:gravity="end"
                 android:includeFontPadding="false"
                 android:text="100%"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="15sp" />
 
             <ImageView
@@ -178,7 +178,7 @@
                 android:layout_height="22dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_right_notification"
-                android:tint="@color/widget_text" />
+                android:tint="@color/widget_on_row_track" />
 
             <TextView
                 android:layout_width="0dp"
@@ -190,7 +190,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="@string/right"
-                android:textColor="@color/widget_text"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="15sp" />
 
             <TextView
@@ -201,7 +201,7 @@
                 android:gravity="end"
                 android:includeFontPadding="false"
                 android:text="100%"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="15sp" />
 
             <ImageView
@@ -247,7 +247,7 @@
                 android:layout_height="22dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/airpods_pro_case_notification"
-                android:tint="@color/widget_text" />
+                android:tint="@color/widget_on_row_track" />
 
             <TextView
                 android:layout_width="0dp"
@@ -259,7 +259,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Case"
-                android:textColor="@color/widget_text"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="15sp" />
 
             <TextView
@@ -270,7 +270,7 @@
                 android:gravity="end"
                 android:includeFontPadding="false"
                 android:text="100%"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_on_row_track"
                 android:textSize="15sp" />
 
             <ImageView
