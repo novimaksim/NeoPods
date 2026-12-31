@@ -50,7 +50,6 @@ class AACPManager {
             const val PROXIMITY_KEYS_RSP: Byte = 0x31
             const val STEM_PRESS: Byte = 0x19
             const val HEADPHONE_ACCOMMODATION: Byte = 0x53
-            const val CONNECTED_DEVICES_REQ: Byte = 0x2D
             const val CONNECTED_DEVICES: Byte = 0x2E // TiPi 1
             const val AUDIO_SOURCE: Byte = 0x0E // TiPi 2
             const val SMART_ROUTING: Byte = 0x10
@@ -620,11 +619,6 @@ class AACPManager {
         return sendDataPacket(createRequestNotificationPacket())
     }
 
-    fun sendConnectedDevicesRequest(): Boolean {
-        Log.d(TAG, "Requesting connected devices list")
-        return sendDataPacket(byteArrayOf(Opcodes.CONNECTED_DEVICES_REQ, 0x00))
-    }
-
     fun createRequestNotificationPacket(): ByteArray {
         val opcode = byteArrayOf(Opcodes.REQUEST_NOTIFICATIONS, 0x00)
         val data = byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte())
@@ -862,29 +856,17 @@ class AACPManager {
     }
 
     fun sendHijackRequest(selfMacAddress: String): Boolean {
-        val validSelf = selfMacAddress.length == 17 &&
-            selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))
-        if (!validSelf) {
-            Log.w(TAG, "Invalid self MAC '$selfMacAddress'; picking hijack target by device type")
-        }
-        val candidates = connectedDevices.filter { device ->
-            if (validSelf) {
-                device.mac != selfMacAddress
-            } else {
-                device.type != "Android"
-            }
-        }
-        val targets = candidates.ifEmpty {
-            connectedDevices.filter { !validSelf || it.mac != selfMacAddress }
-        }
-        if (targets.isEmpty()) {
-            Log.w(TAG, "Cannot send Hijack Request: no other connected device found")
+        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))) {
+            // throw IllegalArgumentException("MAC address must be 6 bytes")
+            Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$selfMacAddress")
             return false
         }
         var success = false
-        for (connectedDevice in targets) {
-            Log.d(TAG, "Sending Hijack Request packet to ${connectedDevice.mac} (type=${connectedDevice.type})")
-            success = sendDataPacket(createHijackRequestPacket(connectedDevice.mac)) || success
+        for (connectedDevice in connectedDevices) {
+            if (connectedDevice.mac != selfMacAddress) {
+                Log.d(TAG, "Sending Hijack Request packet to ${connectedDevice.mac}")
+                success = sendDataPacket(createHijackRequestPacket(connectedDevice.mac)) || success
+            }
         }
         return success
     }

@@ -30,7 +30,6 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.annotation.RequiresApi
-import io.github.novimaksim.neopods.bluetooth.BluetoothConnectionManager
 import io.github.novimaksim.neopods.services.ServiceManager
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -53,27 +52,9 @@ object MediaController {
     private var lastKnownIsMusicActive: Boolean? = null
 
     private const val PAUSED_FOR_OTHER_DEVICE_CLEAR_MS = 500L
-    private const val TAKE_OVER_RETRY_MS = 2500L
-    private var lastTakeOverRequestAt: Long = 0L
-
-    private fun requestTakeOver() {
-        if (pausedWhileTakingOver || recentlyLostOwnership) return
-        val now = SystemClock.uptimeMillis()
-        if (now - lastTakeOverRequestAt < TAKE_OVER_RETRY_MS) return
-        val service = ServiceManager.getService() ?: return
-        lastTakeOverRequestAt = now
-        Log.d("MediaController", "Requesting take over for active media playback")
-        service.takeOver("music")
-    }
-
     private val clearPausedForOtherDeviceRunnable = Runnable {
         pausedForOtherDevice = false
-        lastKnownIsMusicActive = null
         Log.d("MediaController", "Cleared pausedForOtherDevice after timeout, resuming normal playback monitoring")
-        if (audioManager.isMusicActive) {
-            Log.d("MediaController", "Media is active after other-device pause window; requesting takeOver")
-            requestTakeOver()
-        }
     }
 
     private var relativeVolume: Boolean = false
@@ -159,9 +140,12 @@ object MediaController {
 
             Log.d("MediaController", "Current active content types: $currentActiveContentTypes")
 
-            val hasNewMusicOrMovie = isActive
+            val hasNewMusicOrMovie = currentActiveContentTypes.any { contentType ->
+                contentType == android.media.AudioAttributes.CONTENT_TYPE_MUSIC ||
+                contentType == android.media.AudioAttributes.CONTENT_TYPE_MOVIE
+            }
 
-            Log.d("MediaController", "Active media playback: $hasNewMusicOrMovie (contentTypes=$currentActiveContentTypes)")
+            Log.d("MediaController", "Has new music or movie: $hasNewMusicOrMovie")
 
             if (pausedForOtherDevice) {
                 handler.removeCallbacks(clearPausedForOtherDeviceRunnable)
@@ -169,12 +153,14 @@ object MediaController {
 
                 if (isActive) {
                     Log.d("MediaController", "Detected play while pausedForOtherDevice; attempting to take over")
-                    if (!recentlyLostOwnership) {
+                    if (!recentlyLostOwnership && hasNewMusicOrMovie) {
                         pausedForOtherDevice = false
                         userPlayedTheMedia = true
-                        requestTakeOver()
+                        if (!pausedWhileTakingOver) {
+                            ServiceManager.getService()?.takeOver("music")
+                        }
                     } else {
-                        Log.d("MediaController", "Skipping take-over due to recent ownership loss")
+                        Log.d("MediaController", "Skipping take-over due to recent ownership loss or no new music/movie")
                     }
                 } else {
                     Log.d("MediaController", "Still not active while pausedForOtherDevice; will clear state after timeout")
@@ -185,16 +171,12 @@ object MediaController {
             }
 
             if (configs != null && !iPausedTheMedia) {
-                val service = ServiceManager.getService()
-                val localMac = service?.localMac
-                if (service != null && !localMac.isNullOrEmpty() &&
-                    BluetoothConnectionManager.aacpSocket?.isConnected == true
-                ) {
-                    service.aacpManager.sendMediaInformataion(
-                        localMac,
-                        isActive
-                    )
-                }
+                val localMac = ServiceManager.getService()?.localMac ?: return
+                if (localMac == "") return
+                ServiceManager.getService()?.aacpManager?.sendMediaInformataion(
+                    localMac,
+                    isActive
+                )
                 Log.d("MediaController", "User changed media state themselves; will wait for ear detection pause before auto-play")
                 handler.postDelayed({
                     userPlayedTheMedia = audioManager.isMusicActive
@@ -205,11 +187,18 @@ object MediaController {
             }
 
             Log.d("MediaController", "pausedWhileTakingOver: $pausedWhileTakingOver")
-            if (!pausedWhileTakingOver && isActive && lastKnownIsMusicActive != true) {
-                requestTakeOver()
+            if (!pausedWhileTakingOver && isActive && hasNewMusicOrMovie) {
+                if (lastKnownIsMusicActive != true) {
+                    if (!recentlyLostOwnership) {
+                        Log.d("MediaController", "Music/movie is active and not pausedWhileTakingOver; requesting takeOver")
+                        ServiceManager.getService()?.takeOver("music")
+                    } else {
+                        Log.d("MediaController", "Skipping take-over due to recent ownership loss")
+                    }
+                }
             }
 
-            lastKnownIsMusicActive = isActive
+            lastKnownIsMusicActive = hasNewMusicOrMovie && isActive
         }
     }
 

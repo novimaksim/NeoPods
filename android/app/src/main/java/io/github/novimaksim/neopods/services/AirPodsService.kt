@@ -178,7 +178,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         // AirPods state-based takeover
         var takeoverWhenDisconnected: Boolean = true,
         var takeoverWhenIdle: Boolean = true,
-        var takeoverWhenMusic: Boolean = true,
+        var takeoverWhenMusic: Boolean = false,
         var takeoverWhenCall: Boolean = true,
 
         // Phone state-based takeover
@@ -389,7 +389,37 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         sharedPreferences.registerOnSharedPreferenceChangeListener(this)
 
         localMac = config.selfMacAddress
-        resolveLocalMac()
+        if (localMac.isEmpty()) {
+            if (checkSelfPermission("android.permission.LOCAL_MAC_ADDRESS") == PackageManager.PERMISSION_GRANTED) {
+                val bluetoothManager = getSystemService(BluetoothManager::class.java)
+                val bluetoothAdapter = bluetoothManager.adapter
+                localMac = bluetoothAdapter.address
+            } else {
+                localMac = try {
+                    val process = Runtime.getRuntime().exec(
+                        arrayOf("su", "-c", "settings get secure bluetooth_address")
+                    )
+
+                    val exitCode = process.waitFor()
+
+                    if (exitCode == 0) {
+                        process.inputStream.bufferedReader().use { it.readLine()?.trim().orEmpty() }
+                    } else {
+                        ""
+                    }
+                } catch (e: Exception) {
+                    Log.e(
+                        TAG,
+                        "Error retrieving local MAC address: ${e.message}. We probably aren't rooted."
+                    )
+                    ""
+                }
+            }
+            config.selfMacAddress = localMac
+            sharedPreferences.edit {
+                putString("self_mac_address", localMac)
+            }
+        }
 
         ServiceManager.setService(this)
         startForegroundNotification()
@@ -439,35 +469,32 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     "disconnect_when_not_wearing", false
                 )
 
-                // AirPods state-based takeover
-                // Older builds stored all-false defaults, which disabled auto-connect completely.
-                if (!contains("takeover_defaults_migrated")) {
-                    val anyTakeoverConfigured = listOf(
-                        "takeover_when_disconnected",
-                        "takeover_when_idle",
-                        "takeover_when_music",
-                        "takeover_when_call",
-                        "takeover_when_ringing_call",
-                        "takeover_when_media_start"
-                    ).any { getBoolean(it, false) }
-                    if (!anyTakeoverConfigured) {
-                        putBoolean("takeover_when_disconnected", true)
-                        putBoolean("takeover_when_idle", true)
-                        putBoolean("takeover_when_music", true)
-                        putBoolean("takeover_when_call", false)
-                        putBoolean("takeover_when_ringing_call", true)
-                        putBoolean("takeover_when_media_start", true)
-                    }
-                    putBoolean("takeover_defaults_migrated", true)
+                // Restore pre-switching defaults if the experimental build changed them.
+                if (contains("takeover_defaults_migrated")) {
+                    putBoolean("takeover_when_disconnected", false)
+                    putBoolean("takeover_when_idle", false)
+                    putBoolean("takeover_when_music", false)
+                    putBoolean("takeover_when_call", false)
+                    putBoolean("takeover_when_ringing_call", false)
+                    putBoolean("takeover_when_media_start", false)
+                    remove("takeover_defaults_migrated")
                 }
-                if (!contains("takeover_when_disconnected")) putBoolean("takeover_when_disconnected", true)
-                if (!contains("takeover_when_idle")) putBoolean("takeover_when_idle", true)
-                if (!contains("takeover_when_music")) putBoolean("takeover_when_music", true)
+
+                // AirPods state-based takeover
+                if (!contains("takeover_when_disconnected")) putBoolean(
+                    "takeover_when_disconnected", false
+                )
+                if (!contains("takeover_when_idle")) putBoolean("takeover_when_idle", false)
+                if (!contains("takeover_when_music")) putBoolean("takeover_when_music", false)
                 if (!contains("takeover_when_call")) putBoolean("takeover_when_call", false)
 
                 // Phone state-based takeover
-                if (!contains("takeover_when_ringing_call")) putBoolean("takeover_when_ringing_call", true)
-                if (!contains("takeover_when_media_start")) putBoolean("takeover_when_media_start", true)
+                if (!contains("takeover_when_ringing_call")) putBoolean(
+                    "takeover_when_ringing_call", false
+                )
+                if (!contains("takeover_when_media_start")) putBoolean(
+                    "takeover_when_media_start", false
+                )
 
                 if (!contains("adaptive_strength")) putInt("adaptive_strength", 51)
                 if (!contains("tone_volume")) putInt("tone_volume", 75)
@@ -869,10 +896,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
                 if (batteryNotification.getBattery()[0].status == BatteryStatus.CHARGING && batteryNotification.getBattery()[1].status == BatteryStatus.CHARGING) {
                     disconnectAudio(this@AirPodsService, device)
-                } else if (!this@AirPodsService.isOtherDeviceOwningAudio()) {
-                    connectAudio(this@AirPodsService, device)
                 } else {
-                    Log.d(TAG, "Skipping A2DP reconnect: audio is currently owned by another device")
+                    connectAudio(this@AirPodsService, device)
                 }
             }
 
@@ -928,33 +953,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     MediaController.recentlyLostOwnership = true
                     Handler(Looper.getMainLooper()).postDelayed({
                         MediaController.recentlyLostOwnership = false
-                        if (MediaController.getMusicActive() && !MediaController.pausedWhileTakingOver &&
-                            config.takeoverWhenMediaStart
-                        ) {
-                            Log.d(TAG, "Music started while ownership was lost; retrying take over")
-                            takeOver("music")
-                        }
                     }, 3000)
                     Log.d(TAG, "ownership lost")
-                    MediaController.sendPause(force = true)
-                    notifyOtherDeviceStreamingStopped()
+                    MediaController.sendPause()
                     MediaController.pausedForOtherDevice = true
                     otherDeviceTookOver = true
                     disconnectAudio(
-                        this@AirPodsService, device, fullDisconnect = true
+                        this@AirPodsService, device
                     )
-                } else {
-                    Log.d(TAG, "ownership gained")
-                    otherDeviceTookOver = false
-                    disconnectedBecauseReversed = false
-                    MediaController.pausedForOtherDevice = false
-                    val batteries = batteryNotification.getBattery()
-                    val bothCharging = batteries.size >= 2 &&
-                        batteries[0].status == BatteryStatus.CHARGING &&
-                        batteries[1].status == BatteryStatus.CHARGING
-                    if (!config.bleOnlyMode && !bothCharging) {
-                        device?.let { connectAudio(this@AirPodsService, it) }
-                    }
                 }
             }
 
@@ -973,16 +979,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     byteArrayOf(0x00)
                 )
                 otherDeviceTookOver = true
-                MediaController.pausedForOtherDevice = true
-                MediaController.sendPause(force = true)
-                notifyOtherDeviceStreamingStopped()
                 disconnectAudio(
-                    this@AirPodsService, device, fullDisconnect = true
+                    this@AirPodsService, device
                 )
                 if (reasonReverseTapped) {
                     Log.d(TAG, "reverse tapped, disconnecting audio")
                     disconnectedBecauseReversed = true
-                    disconnectAudio(this@AirPodsService, device, fullDisconnect = true)
+                    disconnectAudio(this@AirPodsService, device)
                     showIsland(
                         this@AirPodsService,
                         (batteryNotification.getBattery()
@@ -1127,17 +1130,16 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 if (localMac!="" && (aacpManager.audioSource?.type != AACPManager.Companion.AudioSourceType.NONE && aacpManager.audioSource?.mac != localMac)) {
                     Log.d(
                         "AirPodsParser",
-                        "Audio source is another device, giving up aacp control and audio routing"
+                        "Audio source is another device, better to give up aacp control"
                     )
                     aacpManager.sendControlCommand(
                         AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value,
                         byteArrayOf(0x00)
                     )
-                    otherDeviceTookOver = true
-                    MediaController.pausedForOtherDevice = true
-                    MediaController.sendPause(force = true)
-                    notifyOtherDeviceStreamingStopped()
-                    disconnectAudio(this@AirPodsService, device, fullDisconnect = true)
+                    // this also means that the other device has start playing the audio, and if that's true, we can again start listening for audio config changes
+//                    Log.d(TAG, "Another device started playing audio, listening for audio config changes again")
+//                    MediaController.pausedForOtherDevice = false
+// future me: what the heck is this? this just means it will not be taking over again if audio source doesn't change???
                 }
             }
 
@@ -1277,15 +1279,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
 
             if (newInEarData.contains(true) && inEarData == listOf(false, false)) {
-                if (!isOtherDeviceOwningAudio()) {
-                    connectAudio(this@AirPodsService, device)
-                    justEnabledA2dp = true
-                    registerA2dpConnectionReceiver()
-                    if (MediaController.getMusicActive()) {
-                        MediaController.userPlayedTheMedia = true
-                    }
-                } else {
-                    Log.d(TAG, "Not auto-connecting A2DP on ear detection: audio is owned by another device")
+                connectAudio(this@AirPodsService, device)
+                justEnabledA2dp = true
+                registerA2dpConnectionReceiver()
+                if (MediaController.getMusicActive()) {
+                    MediaController.userPlayedTheMedia = true
                 }
             } else if (newInEarData == listOf(false, false)) {
                 MediaController.sendPause(force = true)
@@ -1297,10 +1295,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             val nowSingle = newInEarData.count { it } == 1
 
             if (wasNone && nowSingle) {
-                if (!isOtherDeviceOwningAudio()) {
-                    MediaController.sendPlay()
-                    MediaController.iPausedTheMedia = false
-                }
+                MediaController.sendPlay()
+                MediaController.iPausedTheMedia = false
                 return
             }
 
@@ -1395,18 +1391,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
             // AirPods state-based takeover
             takeoverWhenDisconnected = sharedPreferences.getBoolean(
-                "takeover_when_disconnected", true
+                "takeover_when_disconnected", false
             ),
-            takeoverWhenIdle = sharedPreferences.getBoolean("takeover_when_idle", true),
-            takeoverWhenMusic = sharedPreferences.getBoolean("takeover_when_music", true),
+            takeoverWhenIdle = sharedPreferences.getBoolean("takeover_when_idle", false),
+            takeoverWhenMusic = sharedPreferences.getBoolean("takeover_when_music", false),
             takeoverWhenCall = sharedPreferences.getBoolean("takeover_when_call", false),
 
             // Phone state-based takeover
             takeoverWhenRingingCall = sharedPreferences.getBoolean(
-                "takeover_when_ringing_call", true
+                "takeover_when_ringing_call", false
             ),
             takeoverWhenMediaStart = sharedPreferences.getBoolean(
-                "takeover_when_media_start", true
+                "takeover_when_media_start", false
             ),
 
             // Stem actions
@@ -1515,8 +1511,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 preferences.getBoolean(key, true)
 
             "takeover_when_idle" -> config.takeoverWhenIdle = preferences.getBoolean(key, true)
-            "takeover_when_music" -> config.takeoverWhenMusic = preferences.getBoolean(key, true)
-            "takeover_when_call" -> config.takeoverWhenCall = preferences.getBoolean(key, false)
+            "takeover_when_music" -> config.takeoverWhenMusic = preferences.getBoolean(key, false)
+            "takeover_when_call" -> config.takeoverWhenCall = preferences.getBoolean(key, true)
 
             // Phone state-based takeover
             "takeover_when_ringing_call" -> config.takeoverWhenRingingCall =
@@ -2421,21 +2417,19 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             )
             otherDeviceTookOver = false
         }
-        val ownsConnection = aacpManager.getControlCommandStatus(AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION)?.value?.firstOrNull()?.toInt()
+        val ownsConnection = aacpManager.getControlCommandStatus(AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION)?.value?.get(0)?.toInt()
         Log.d(
             TAG, "owns connection: $ownsConnection"
         )
         if (BluetoothConnectionManager.aacpSocket?.isConnected == true) {
-            val ownsValue = aacpManager.getControlCommandStatus(
-                AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION
-            )?.value?.firstOrNull()?.toInt()
-            val audioFromOther = aacpManager.audioSource?.let {
-                it.type != AACPManager.Companion.AudioSourceType.NONE && it.mac != localMac
-            } == true
-            if (ownsValue != 1 || audioFromOther) {
+            if (!XposedRemotePrefProvider.create().getBoolean("vendor_id_hook", false) || ownsConnection == 0) {
+                Log.d(TAG, "not taking over, vendorid is probably not set to apple")
+                return
+            }
+            if (aacpManager.getControlCommandStatus(AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION)?.value[0]?.toInt() != 1 || (aacpManager.audioSource?.mac != localMac && aacpManager.audioSource?.type != AACPManager.Companion.AudioSourceType.NONE)) {
                 if (disconnectedBecauseReversed) {
-                    if (manualTakeOverAfterReversed || takingOverFor == "music") {
-                        Log.d(TAG, "Taking over despite reverse: user started media/requested it")
+                    if (manualTakeOverAfterReversed) {
+                        Log.d(TAG, "forcefully taking over despite reverse as user requested")
                         disconnectedBecauseReversed = false
                     } else {
                         Log.d(
@@ -2447,6 +2441,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
 
                 Log.d(TAG, "already connected locally, hijacking connection by asking AirPods")
+                aacpManager.sendControlCommand(
+                    AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
+                )
+                aacpManager.sendMediaInformataion(
+                    localMac
+                )
+                aacpManager.sendSmartRoutingShowUI(
+                    localMac
+                )
+                aacpManager.sendHijackRequest(
+                    localMac
+                )
                 otherDeviceTookOver = false
                 connectAudio(this, device)
                 showIsland(
@@ -2459,16 +2465,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     IslandType.CONNECTED
                 )
 
-                val targetDevice = device
                 CoroutineScope(Dispatchers.IO).launch {
-                    requestHijackFromOtherDevice()
+                    delay(500) // a2dp takes time, and so does taking control + AirPods pause it for no reason after connecting
                     if (takingOverFor == "music") {
-                        waitAndConnectA2dp(targetDevice)
-                        delay(300)
                         Log.d(TAG, "Resuming music after taking control")
                         MediaController.sendPlay(replayWhenPaused = true)
                     } else if (startHeadTrackingAgain) {
-                        delay(500)
                         Log.d(TAG, "Starting head tracking again after taking control")
                         Handler(Looper.getMainLooper()).postDelayed({
                             startHeadTracking()
@@ -2499,11 +2501,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 //            return
 //        }
 
-        val recentStatus = bleManager.getMostRecentStatus()
-        val statusFresh = recentStatus != null &&
-            System.currentTimeMillis() - recentStatus.lastSeen < 10_000L
-        val isActiveAudioState = recentStatus?.connectionState == "Music" || recentStatus?.connectionState == "Call"
-        if (takingOverFor != "music" && statusFresh && recentStatus?.isLeftInEar == false && recentStatus?.isRightInEar == false && !isActiveAudioState) {
+        if (bleManager.getMostRecentStatus()?.isLeftInEar == false && bleManager.getMostRecentStatus()?.isRightInEar == false) {
             Log.d(TAG, "Both AirPods are out of ear, not taking over audio")
             return
         }
@@ -2519,19 +2517,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             return
         }
 
-        val bleState = bleManager.getMostRecentStatus()?.connectionState
-        val shouldTakeOver = when {
-            bleState == null || bleState.startsWith("Unknown") ->
-                config.takeoverWhenDisconnected || config.takeoverWhenIdle
-            bleState == "Disconnected" -> config.takeoverWhenDisconnected
-            bleState == "Idle" -> config.takeoverWhenIdle
-            bleState == "Music" -> config.takeoverWhenMusic
-            bleState == "Call" || bleState == "Ringing" || bleState == "Hanging Up" -> config.takeoverWhenCall
+        val shouldTakeOver = when (bleManager.getMostRecentStatus()?.connectionState) {
+            "Disconnected" -> config.takeoverWhenDisconnected
+            "Idle" -> config.takeoverWhenIdle
+            "Music" -> config.takeoverWhenMusic
+            "Call" -> config.takeoverWhenCall
+            "Ringing" -> config.takeoverWhenCall
+            "Hanging Up" -> config.takeoverWhenCall
             else -> false
         }
 
-        if (!shouldTakeOver && takingOverFor != "music") {
-            Log.d(TAG, "Not taking over audio, airpods state takeover disabled (state=$bleState)")
+        if (!shouldTakeOver) {
+            Log.d(TAG, "Not taking over audio, airpods state takeover disabled")
             return
         }
 
@@ -2578,30 +2575,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 ),
             IslandType.TAKING_OVER
         )
-
-        // AirPods may be connected to another device (iPhone, Mac, etc.).
-        // Once the local AACP socket is up, ask them to hand the connection over to this phone.
-        val targetDevice = device
-        CoroutineScope(Dispatchers.IO).launch {
-            delay(500)
-            if (!config.bleOnlyMode &&
-                BluetoothConnectionManager.aacpSocket?.isConnected == true
-            ) {
-                requestHijackFromOtherDevice()
-            }
-            if (takingOverFor == "music") {
-                if (!config.bleOnlyMode) {
-                    waitAndConnectA2dp(targetDevice)
-                    delay(300)
-                } else {
-                    delay(500)
-                }
-                Log.d(TAG, "Resuming music after taking over from another device")
-                MediaController.sendPlay(replayWhenPaused = true)
-                delay(1000)
-                MediaController.sendPlay(force = true)
-            }
-        }
 
 //        CrossDevice.isAvailable = false
     }
@@ -2716,7 +2689,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 aacpManager.sendPacket(aacpManager.createHandshakePacket())
                 aacpManager.sendSetFeatureFlagsPacket()
                 aacpManager.sendNotificationRequest()
-                aacpManager.sendConnectedDevicesRequest()
                 Log.d(TAG, "Requesting proximity keys")
                 aacpManager.sendRequestProximityKeys((AACPManager.Companion.ProximityKeyType.IRK.value + AACPManager.Companion.ProximityKeyType.ENC_KEY.value).toByte())
                 CoroutineScope(Dispatchers.IO).launch {
@@ -2728,8 +2700,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     aacpManager.sendNotificationRequest()
                     delay(200)
                     aacpManager.sendSomePacketIDontKnowWhatItIs()
-                    delay(200)
-                    aacpManager.sendConnectedDevicesRequest()
                     delay(200)
                     aacpManager.sendRequestProximityKeys((AACPManager.Companion.ProximityKeyType.IRK.value + AACPManager.Companion.ProximityKeyType.ENC_KEY.value).toByte())
                     if (!handleIncomingCallOnceConnected) startHeadTracking() else handleIncomingCall()
@@ -2933,297 +2903,69 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         return ancNotification.status
     }
 
-    private fun normalizeMac(mac: String): String = mac.trim().uppercase()
-
-    private fun isLocalMacValid(mac: String): Boolean {
-        val normalized = normalizeMac(mac)
-        return normalized.length == 17 &&
-            normalized.matches(Regex("([0-9A-F]{2}:){5}[0-9A-F]{2}")) &&
-            normalized != "02:00:00:00:00:00" &&
-            normalized != "00:00:00:00:00:00"
-    }
-
-    private fun resolveLocalMac() {
-        localMac = normalizeMac(localMac)
-        if (isLocalMacValid(localMac)) {
-            config.selfMacAddress = localMac
-            return
-        }
-        val bluetoothManager = getSystemService(BluetoothManager::class.java)
-        val adapter = bluetoothManager.adapter
-        if (checkSelfPermission("android.permission.LOCAL_MAC_ADDRESS") == PackageManager.PERMISSION_GRANTED) {
-            try {
-                val address = adapter?.address?.let { normalizeMac(it) }
-                if (address != null && isLocalMacValid(address)) localMac = address
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to read BluetoothAdapter.address: ${e.message}")
-            }
-        }
-        if (!isLocalMacValid(localMac)) {
-            try {
-                val address = adapter?.address?.let { normalizeMac(it) }
-                if (address != null && isLocalMacValid(address)) localMac = address
-            } catch (e: Exception) {
-                Log.d(TAG, "BluetoothAdapter.address unavailable: ${e.message}")
-            }
-        }
-        if (!isLocalMacValid(localMac)) {
-            try {
-                val candidate = android.provider.Settings.Secure.getString(
-                    contentResolver, "bluetooth_address"
-                )?.let { normalizeMac(it) }
-                if (candidate != null && isLocalMacValid(candidate)) localMac = candidate
-            } catch (e: Exception) {
-                Log.d(TAG, "Settings.Secure bluetooth_address unavailable: ${e.message}")
-            }
-        }
-        if (!isLocalMacValid(localMac)) {
-            val commands = listOf(
-                "settings get secure bluetooth_address",
-                "cmd bluetooth_manager get-address",
-                "cat /data/misc/bluedroid/bt_config.conf 2>/dev/null | grep -i '^Address' | head -1 | cut -d= -f2 | tr -d ' '",
-                "cat /data/misc/bluetooth/bt_config.conf 2>/dev/null | grep -i '^Address' | head -1 | cut -d= -f2 | tr -d ' '"
-            )
-            for (command in commands) {
-                try {
-                    val process = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
-                    val finished = process.waitFor(1200, java.util.concurrent.TimeUnit.MILLISECONDS)
-                    if (finished) {
-                        val output = process.inputStream.bufferedReader().use {
-                            it.readLines().firstOrNull()?.trim().orEmpty()
-                        }
-                        Log.d(TAG, "Local MAC command '$command' -> '$output'")
-                        val normalizedOutput = normalizeMac(output)
-                        if (isLocalMacValid(normalizedOutput)) {
-                            localMac = normalizedOutput
-                            break
-                        }
-                    } else {
-                        process.destroy()
-                    }
-                } catch (e: Exception) {
-                    Log.d(TAG, "Local MAC command failed: ${e.message}")
-                }
-            }
-        }
-        localMac = normalizeMac(localMac)
-        if (!isLocalMacValid(localMac)) {
-            Log.w(TAG, "Could not determine a valid local Bluetooth MAC; smart routing may be limited")
-            localMac = ""
-        }
-        config.selfMacAddress = localMac
-        sharedPreferences.edit { putString("self_mac_address", localMac) }
-    }
-
-    private fun notifyOtherDeviceStreamingStopped() {
-        if (::aacpManager.isInitialized && isLocalMacValid(localMac) &&
-            BluetoothConnectionManager.aacpSocket?.isConnected == true
-        ) {
-            aacpManager.sendMediaInformataion(localMac, false)
-        }
-    }
-
-    private suspend fun requestHijackFromOtherDevice(attempts: Int = 8) {
-        val validSelf = isLocalMacValid(localMac)
-        var hijackSent = false
-        for (attempt in 0 until attempts) {
-            val needsDeviceList = if (validSelf) {
-                aacpManager.connectedDevices.none { it.mac != localMac }
-            } else {
-                aacpManager.connectedDevices.none { it.type != "Android" }
-            }
-            if (needsDeviceList) {
-                aacpManager.sendConnectedDevicesRequest()
-            }
-            val hasTarget = if (validSelf) {
-                aacpManager.connectedDevices.any { it.mac != localMac }
-            } else {
-                aacpManager.connectedDevices.any { it.type != "Android" }
-            }
-            if (hasTarget) {
-                Log.d(TAG, "Requesting connection hijack from another device (attempt ${attempt + 1})")
-                aacpManager.sendControlCommand(
-                    AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
-                )
-                if (validSelf) {
-                    aacpManager.sendMediaInformataion(localMac, true)
-                    aacpManager.sendSmartRoutingShowUI(localMac)
-                }
-                hijackSent = aacpManager.sendHijackRequest(localMac)
-                if (hijackSent) {
-                    otherDeviceTookOver = false
-                    break
-                }
-            }
-            delay(600)
-        }
-        if (!hijackSent) {
-            Log.w(TAG, "No other connected device found for hijack; requesting ownership directly")
-            aacpManager.sendControlCommand(
-                AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
-            )
-            if (validSelf) aacpManager.sendMediaInformataion(localMac, true)
-            hijackSent = aacpManager.sendHijackRequest(localMac)
-            otherDeviceTookOver = false
-        }
-        Log.d(TAG, "Hijack request result: $hijackSent")
-    }
-
-    private fun requestBluetoothA2dpRouting() {
-        try {
-            val audioManager = getSystemService(android.media.AudioManager::class.java)
-            val method = audioManager.javaClass.getMethod(
-                "setBluetoothA2dpOn", java.lang.Boolean.TYPE
-            )
-            method.invoke(audioManager, true)
-            Log.d(TAG, "Requested Bluetooth A2DP routing")
-        } catch (e: Exception) {
-            Log.d(TAG, "setBluetoothA2dpOn unavailable: ${e.message}")
-        }
-    }
-
-    private fun isOtherDeviceOwningAudio(): Boolean {
-        if (otherDeviceTookOver || disconnectedBecauseReversed) return true
-        if (MediaController.pausedForOtherDevice) return true
-        val source = if (::aacpManager.isInitialized) aacpManager.audioSource else null
-        return source != null &&
-            source.type != AACPManager.Companion.AudioSourceType.NONE &&
-            localMac.isNotEmpty() &&
-            source.mac != localMac
-    }
-
-    private fun isA2dpConnected(device: BluetoothDevice?): Boolean {
-        if (device == null) return false
-        val bluetoothManager = getSystemService(BluetoothManager::class.java)
-        val bluetoothAdapter = bluetoothManager.adapter ?: return false
-        val latch = java.util.concurrent.CountDownLatch(1)
-        var connected = false
-        try {
-            bluetoothAdapter.getProfileProxy(this, object : BluetoothProfile.ServiceListener {
+    fun disconnectAudio(context: Context, device: BluetoothDevice?) {
+        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
+        if (checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == PackageManager.PERMISSION_GRANTED) {
+            bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
                     if (profile == BluetoothProfile.A2DP) {
                         try {
-                            connected = proxy.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED
+                            if (proxy.getConnectionState(device) == BluetoothProfile.STATE_DISCONNECTED) {
+                                Log.d(TAG, "Already disconnected from A2DP")
+                                return
+                            }
+                            val method = proxy.javaClass.getMethod(
+                                "setConnectionPolicy", BluetoothDevice::class.java, Int::class.java
+                            )
+                            Log.d(TAG, "calling A2DP.setConnectionPolicy for ${device?.address} to 0")
+                            method.invoke(proxy, device, 0)
                         } catch (e: Exception) {
-                            Log.w(TAG, "Failed to read A2DP connection state: ${e.message}")
+                            e.printStackTrace()
                         } finally {
                             bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
-                            latch.countDown()
                         }
                     }
                 }
 
                 override fun onServiceDisconnected(profile: Int) {}
             }, BluetoothProfile.A2DP)
-            latch.await(800, java.util.concurrent.TimeUnit.MILLISECONDS)
-        } catch (e: Exception) {
-            Log.w(TAG, "isA2dpConnected failed: ${e.message}")
+        } else {
+            Log.d(TAG, "not disconnecting A2DP, no BLUETOOTH_PRIVILEGED permission")
         }
-        return connected
-    }
-
-    private suspend fun waitAndConnectA2dp(targetDevice: BluetoothDevice?, attempts: Int = 6) {
-        if (targetDevice == null) return
-        for (attempt in 0 until attempts) {
-            if (isA2dpConnected(targetDevice)) {
-                Log.d(TAG, "A2DP is connected to AirPods")
-                requestBluetoothA2dpRouting()
-                return
-            }
-            Log.d(TAG, "Connecting A2DP to AirPods (attempt ${attempt + 1}/$attempts)")
-            connectAudio(this@AirPodsService, targetDevice)
-            delay(700)
-        }
-        Log.w(TAG, "A2DP is still not connected after $attempts attempts")
-    }
-
-    fun disconnectAudio(context: Context, device: BluetoothDevice?, fullDisconnect: Boolean = false) {
-        if (device == null) return
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
-        bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile != BluetoothProfile.A2DP) return
-                try {
-                    if (context.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == PackageManager.PERMISSION_GRANTED) {
+        if (checkSelfPermission("android.permission.MODIFY_PHONE_STATE") == PackageManager.PERMISSION_GRANTED) {
+            bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    if (profile == BluetoothProfile.HEADSET) {
                         try {
-                            if (proxy.getConnectionState(device) != BluetoothProfile.STATE_DISCONNECTED) {
-                                val method = proxy.javaClass.getMethod(
-                                    "setConnectionPolicy", BluetoothDevice::class.java, Int::class.java
+                            val method =
+                                proxy.javaClass.getMethod(
+                                    "setConnectionPolicy",
+                                    BluetoothDevice::class.java,
+                                    Int::class.java
                                 )
-                                Log.d(TAG, "calling A2DP.setConnectionPolicy for ${device.address} to 0")
-                                method.invoke(proxy, device, 0)
-                            }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }
-                    try {
-                        val disconnectMethod = proxy.javaClass.getMethod(
-                            "disconnect", BluetoothDevice::class.java
-                        )
-                        Log.d(TAG, "calling A2DP.disconnect for ${device.address}")
-                        disconnectMethod.invoke(proxy, device)
-                    } catch (e: Exception) {
-                        Log.d(TAG, "A2DP.disconnect failed: ${e.message}")
-                    }
-                } finally {
-                    bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
-                }
-            }
-
-            override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.A2DP)
-
-        bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile != BluetoothProfile.HEADSET) return
-                try {
-                    if (context.checkSelfPermission("android.permission.MODIFY_PHONE_STATE") == PackageManager.PERMISSION_GRANTED) {
-                        try {
-                            val method = proxy.javaClass.getMethod(
-                                "setConnectionPolicy", BluetoothDevice::class.java, Int::class.java
-                            )
-                            Log.d(TAG, "calling HEADSET.setConnectionPolicy for ${device.address} to 0")
+                            Log.d(TAG, "calling HEADSET.setConnectionPolicy for ${device?.address} to 0")
                             method.invoke(proxy, device, 0)
                         } catch (e: Exception) {
                             e.printStackTrace()
+                        } finally {
+                            bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
                         }
                     }
-                    try {
-                        val disconnectMethod = proxy.javaClass.getMethod(
-                            "disconnect", BluetoothDevice::class.java
-                        )
-                        Log.d(TAG, "calling HEADSET.disconnect for ${device.address}")
-                        disconnectMethod.invoke(proxy, device)
-                    } catch (e: Exception) {
-                        Log.d(TAG, "HEADSET.disconnect failed: ${e.message}")
-                    }
-                } finally {
-                    bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
                 }
-            }
 
-            override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.HEADSET)
-
-        if (fullDisconnect) {
-            try {
-                val disconnectMethod = device.javaClass.getMethod("disconnect")
-                Log.d(TAG, "calling BluetoothDevice.disconnect for ${device.address}")
-                disconnectMethod.invoke(device)
-            } catch (e: Exception) {
-                Log.d(TAG, "BluetoothDevice.disconnect failed: ${e.message}")
-            }
+                override fun onServiceDisconnected(profile: Int) {}
+            }, BluetoothProfile.HEADSET)
+        } else {
+            Log.d(TAG, "not disconnecting HEADSET, no MODIFIY_PHONE_STATE permission")
         }
     }
 
     fun connectAudio(context: Context, device: BluetoothDevice?) {
-        if (device == null) return
         val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
+
         bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile != BluetoothProfile.A2DP) return
-                try {
+                if (profile == BluetoothProfile.A2DP) {
                     if (context.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == PackageManager.PERMISSION_GRANTED) {
                         try {
                             val policyMethod = proxy.javaClass.getMethod(
@@ -3231,21 +2973,31 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                                 BluetoothDevice::class.java,
                                 Int::class.java
                             )
-                            Log.d(TAG, "calling A2DP.setConnectionPolicy for ${device.address} to 100")
+                            Log.d(TAG, "calling A2DP.setConnectionPolicy for ${device?.address} to 100")
                             policyMethod.invoke(proxy, device, 100)
+
+                            val connectMethod =
+                                proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
+                            connectMethod.invoke(
+                                proxy, device
+                            )
                         } catch (e: Exception) {
                             e.printStackTrace()
+                        } finally {
+                            bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
+                            if (MediaController.pausedWhileTakingOver) {
+                                MediaController.sendPlay()
+                            }
                         }
                     }
-                    try {
-                        val connectMethod = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
-                        Log.d(TAG, "calling A2DP.connect for ${device.address}")
-                        connectMethod.invoke(proxy, device)
-                    } catch (e: Exception) {
-                        Log.d(TAG, "A2DP.connect failed: ${e.message}")
+                    else {
+                        val connectMethod =
+                            proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
+                        connectMethod.invoke(
+                            proxy, device
+                        )
+                        Log.d(TAG, "not setting connection policy for A2DP, no BLUETOOTH_PRIVILEGED permission. just called connect")
                     }
-                } finally {
-                    bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
                 }
             }
 
@@ -3254,30 +3006,30 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
         bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile != BluetoothProfile.HEADSET) return
-                try {
-                    if (context.checkSelfPermission("android.permission.MODIFY_PHONE_STATE") == PackageManager.PERMISSION_GRANTED) {
+                if (profile == BluetoothProfile.HEADSET) {
+                    if (checkSelfPermission("android.permission.MODIFY_PHONE_STATE") == PackageManager.PERMISSION_GRANTED) {
                         try {
                             val policyMethod = proxy.javaClass.getMethod(
                                 "setConnectionPolicy",
                                 BluetoothDevice::class.java,
                                 Int::class.java
                             )
-                            Log.d(TAG, "calling HEADSET.setConnectionPolicy for ${device.address} to 100")
+                            Log.d(
+                                TAG,
+                                "calling HEADSET.setConnectionPolicy for ${device?.address} to 100"
+                            )
                             policyMethod.invoke(proxy, device, 100)
+                            val connectMethod =
+                                proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
+                            connectMethod.invoke(proxy, device)
                         } catch (e: Exception) {
                             e.printStackTrace()
+                        } finally {
+                            bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
                         }
+                    } else {
+                        Log.d(TAG, "not setting connection policy for HEADSET, no MODIFIY_PHONE_STATE permission")
                     }
-                    try {
-                        val connectMethod = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
-                        Log.d(TAG, "calling HEADSET.connect for ${device.address}")
-                        connectMethod.invoke(proxy, device)
-                    } catch (e: Exception) {
-                        Log.d(TAG, "HEADSET.connect failed: ${e.message}")
-                    }
-                } finally {
-                    bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
                 }
             }
 
