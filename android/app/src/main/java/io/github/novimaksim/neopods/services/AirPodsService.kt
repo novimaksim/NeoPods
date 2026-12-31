@@ -2503,7 +2503,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val statusFresh = recentStatus != null &&
             System.currentTimeMillis() - recentStatus.lastSeen < 10_000L
         val isActiveAudioState = recentStatus?.connectionState == "Music" || recentStatus?.connectionState == "Call"
-        if (statusFresh && recentStatus?.isLeftInEar == false && recentStatus?.isRightInEar == false && !isActiveAudioState) {
+        if (takingOverFor != "music" && statusFresh && recentStatus?.isLeftInEar == false && recentStatus?.isRightInEar == false && !isActiveAudioState) {
             Log.d(TAG, "Both AirPods are out of ear, not taking over audio")
             return
         }
@@ -2530,7 +2530,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             else -> false
         }
 
-        if (!shouldTakeOver) {
+        if (!shouldTakeOver && takingOverFor != "music") {
             Log.d(TAG, "Not taking over audio, airpods state takeover disabled (state=$bleState)")
             return
         }
