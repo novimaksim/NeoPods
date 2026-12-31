@@ -16,7 +16,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-@file:OptIn(ExperimentalEncodingApi::class)
+@file:OptIn(ExperimentalEncodingApi::class, ExperimentalMaterial3Api::class)
 
 package io.github.novimaksim.neopods.presentation.widgets
 
@@ -31,6 +31,7 @@ import android.os.Bundle
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.material3.ExperimentalMaterial3Api
 import io.github.novimaksim.neopods.MainActivity
 import io.github.novimaksim.neopods.R
 import io.github.novimaksim.neopods.data.Battery
