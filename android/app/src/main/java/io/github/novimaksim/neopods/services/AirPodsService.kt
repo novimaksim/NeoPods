@@ -941,7 +941,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     MediaController.pausedForOtherDevice = true
                     otherDeviceTookOver = true
                     disconnectAudio(
-                        this@AirPodsService, device
+                        this@AirPodsService, device, fullDisconnect = true
                     )
                 } else {
                     Log.d(TAG, "ownership gained")
@@ -977,12 +977,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 MediaController.sendPause(force = true)
                 notifyOtherDeviceStreamingStopped()
                 disconnectAudio(
-                    this@AirPodsService, device
+                    this@AirPodsService, device, fullDisconnect = true
                 )
                 if (reasonReverseTapped) {
                     Log.d(TAG, "reverse tapped, disconnecting audio")
                     disconnectedBecauseReversed = true
-                    disconnectAudio(this@AirPodsService, device)
+                    disconnectAudio(this@AirPodsService, device, fullDisconnect = true)
                     showIsland(
                         this@AirPodsService,
                         (batteryNotification.getBattery()
@@ -1137,7 +1137,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     MediaController.pausedForOtherDevice = true
                     MediaController.sendPause(force = true)
                     notifyOtherDeviceStreamingStopped()
-                    disconnectAudio(this@AirPodsService, device)
+                    disconnectAudio(this@AirPodsService, device, fullDisconnect = true)
                 }
             }
 
@@ -2933,14 +2933,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         return ancNotification.status
     }
 
+    private fun normalizeMac(mac: String): String = mac.trim().uppercase()
+
     private fun isLocalMacValid(mac: String): Boolean {
-        return mac.length == 17 &&
-            mac.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")) &&
-            !mac.equals("02:00:00:00:00:00", ignoreCase = true) &&
-            !mac.equals("00:00:00:00:00:00", ignoreCase = true)
+        val normalized = normalizeMac(mac)
+        return normalized.length == 17 &&
+            normalized.matches(Regex("([0-9A-F]{2}:){5}[0-9A-F]{2}")) &&
+            normalized != "02:00:00:00:00:00" &&
+            normalized != "00:00:00:00:00:00"
     }
 
     private fun resolveLocalMac() {
+        localMac = normalizeMac(localMac)
         if (isLocalMacValid(localMac)) {
             config.selfMacAddress = localMac
             return
@@ -2949,7 +2953,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val adapter = bluetoothManager.adapter
         if (checkSelfPermission("android.permission.LOCAL_MAC_ADDRESS") == PackageManager.PERMISSION_GRANTED) {
             try {
-                val address = adapter?.address
+                val address = adapter?.address?.let { normalizeMac(it) }
                 if (address != null && isLocalMacValid(address)) localMac = address
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to read BluetoothAdapter.address: ${e.message}")
@@ -2957,7 +2961,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         if (!isLocalMacValid(localMac)) {
             try {
-                val address = adapter?.address
+                val address = adapter?.address?.let { normalizeMac(it) }
                 if (address != null && isLocalMacValid(address)) localMac = address
             } catch (e: Exception) {
                 Log.d(TAG, "BluetoothAdapter.address unavailable: ${e.message}")
@@ -2967,7 +2971,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             try {
                 val candidate = android.provider.Settings.Secure.getString(
                     contentResolver, "bluetooth_address"
-                )
+                )?.let { normalizeMac(it) }
                 if (candidate != null && isLocalMacValid(candidate)) localMac = candidate
             } catch (e: Exception) {
                 Log.d(TAG, "Settings.Secure bluetooth_address unavailable: ${e.message}")
@@ -2989,8 +2993,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                             it.readLines().firstOrNull()?.trim().orEmpty()
                         }
                         Log.d(TAG, "Local MAC command '$command' -> '$output'")
-                        if (isLocalMacValid(output)) {
-                            localMac = output
+                        val normalizedOutput = normalizeMac(output)
+                        if (isLocalMacValid(normalizedOutput)) {
+                            localMac = normalizedOutput
                             break
                         }
                     } else {
@@ -3001,6 +3006,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
             }
         }
+        localMac = normalizeMac(localMac)
         if (!isLocalMacValid(localMac)) {
             Log.w(TAG, "Could not determine a valid local Bluetooth MAC; smart routing may be limited")
             localMac = ""
@@ -3131,7 +3137,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         Log.w(TAG, "A2DP is still not connected after $attempts attempts")
     }
 
-    fun disconnectAudio(context: Context, device: BluetoothDevice?) {
+    fun disconnectAudio(context: Context, device: BluetoothDevice?, fullDisconnect: Boolean = false) {
         if (device == null) return
         val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
         bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
@@ -3200,12 +3206,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             override fun onServiceDisconnected(profile: Int) {}
         }, BluetoothProfile.HEADSET)
 
-        try {
-            val disconnectMethod = device.javaClass.getMethod("disconnect")
-            Log.d(TAG, "calling BluetoothDevice.disconnect for ${device.address}")
-            disconnectMethod.invoke(device)
-        } catch (e: Exception) {
-            Log.d(TAG, "BluetoothDevice.disconnect failed: ${e.message}")
+        if (fullDisconnect) {
+            try {
+                val disconnectMethod = device.javaClass.getMethod("disconnect")
+                Log.d(TAG, "calling BluetoothDevice.disconnect for ${device.address}")
+                disconnectMethod.invoke(device)
+            } catch (e: Exception) {
+                Log.d(TAG, "BluetoothDevice.disconnect failed: ${e.message}")
+            }
         }
     }
 

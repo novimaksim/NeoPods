@@ -205,7 +205,7 @@ object MediaController {
             }
 
             Log.d("MediaController", "pausedWhileTakingOver: $pausedWhileTakingOver")
-            if (!pausedWhileTakingOver && isActive) {
+            if (!pausedWhileTakingOver && isActive && lastKnownIsMusicActive != true) {
                 requestTakeOver()
             }
 
