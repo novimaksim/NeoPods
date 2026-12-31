@@ -389,37 +389,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         sharedPreferences.registerOnSharedPreferenceChangeListener(this)
 
         localMac = config.selfMacAddress
-        if (localMac.isEmpty()) {
-            if (checkSelfPermission("android.permission.LOCAL_MAC_ADDRESS") == PackageManager.PERMISSION_GRANTED) {
-                val bluetoothManager = getSystemService(BluetoothManager::class.java)
-                val bluetoothAdapter = bluetoothManager.adapter
-                localMac = bluetoothAdapter.address
-            } else {
-                localMac = try {
-                    val process = Runtime.getRuntime().exec(
-                        arrayOf("su", "-c", "settings get secure bluetooth_address")
-                    )
-
-                    val exitCode = process.waitFor()
-
-                    if (exitCode == 0) {
-                        process.inputStream.bufferedReader().use { it.readLine()?.trim().orEmpty() }
-                    } else {
-                        ""
-                    }
-                } catch (e: Exception) {
-                    Log.e(
-                        TAG,
-                        "Error retrieving local MAC address: ${e.message}. We probably aren't rooted."
-                    )
-                    ""
-                }
-            }
-            config.selfMacAddress = localMac
-            sharedPreferences.edit {
-                putString("self_mac_address", localMac)
-            }
-        }
+        resolveLocalMac()
 
         ServiceManager.setService(this)
         startForegroundNotification()
@@ -967,6 +937,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     }, 3000)
                     Log.d(TAG, "ownership lost")
                     MediaController.sendPause(force = true)
+                    notifyOtherDeviceStreamingStopped()
                     MediaController.pausedForOtherDevice = true
                     otherDeviceTookOver = true
                     disconnectAudio(
@@ -1004,6 +975,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 otherDeviceTookOver = true
                 MediaController.pausedForOtherDevice = true
                 MediaController.sendPause(force = true)
+                notifyOtherDeviceStreamingStopped()
                 disconnectAudio(
                     this@AirPodsService, device
                 )
@@ -1164,6 +1136,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     otherDeviceTookOver = true
                     MediaController.pausedForOtherDevice = true
                     MediaController.sendPause(force = true)
+                    notifyOtherDeviceStreamingStopped()
                     disconnectAudio(this@AirPodsService, device)
                 }
             }
@@ -2461,8 +2434,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             } == true
             if (ownsValue != 1 || audioFromOther) {
                 if (disconnectedBecauseReversed) {
-                    if (manualTakeOverAfterReversed) {
-                        Log.d(TAG, "forcefully taking over despite reverse as user requested")
+                    if (manualTakeOverAfterReversed || takingOverFor == "music") {
+                        Log.d(TAG, "Taking over despite reverse: user started media/requested it")
                         disconnectedBecauseReversed = false
                     } else {
                         Log.d(
@@ -2474,18 +2447,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
 
                 Log.d(TAG, "already connected locally, hijacking connection by asking AirPods")
-                aacpManager.sendControlCommand(
-                    AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
-                )
-                aacpManager.sendMediaInformataion(
-                    localMac
-                )
-                aacpManager.sendSmartRoutingShowUI(
-                    localMac
-                )
-                aacpManager.sendHijackRequest(
-                    localMac
-                )
                 otherDeviceTookOver = false
                 connectAudio(this, device)
                 showIsland(
@@ -2500,6 +2461,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
                 val targetDevice = device
                 CoroutineScope(Dispatchers.IO).launch {
+                    requestHijackFromOtherDevice()
                     if (takingOverFor == "music") {
                         waitAndConnectA2dp(targetDevice)
                         delay(300)
@@ -2622,37 +2584,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val targetDevice = device
         CoroutineScope(Dispatchers.IO).launch {
             delay(500)
-            if (!config.bleOnlyMode && localMac.isNotEmpty() &&
+            if (!config.bleOnlyMode &&
                 BluetoothConnectionManager.aacpSocket?.isConnected == true
             ) {
-                var hijackSent = false
-                for (attempt in 0 until 8) {
-                    if (aacpManager.connectedDevices.none { it.mac != localMac }) {
-                        aacpManager.sendConnectedDevicesRequest()
-                    }
-                    if (aacpManager.connectedDevices.any { it.mac != localMac }) {
-                        Log.d(TAG, "Requesting connection hijack from another device")
-                        aacpManager.sendControlCommand(
-                            AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
-                        )
-                        aacpManager.sendMediaInformataion(localMac)
-                        aacpManager.sendSmartRoutingShowUI(localMac)
-                        aacpManager.sendHijackRequest(localMac)
-                        otherDeviceTookOver = false
-                        hijackSent = true
-                        break
-                    }
-                    delay(600)
-                }
-                if (!hijackSent) {
-                    Log.w(TAG, "No other connected device found for hijack; requesting ownership directly")
-                    aacpManager.sendControlCommand(
-                        AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
-                    )
-                    aacpManager.sendMediaInformataion(localMac)
-                    aacpManager.sendHijackRequest(localMac)
-                    otherDeviceTookOver = false
-                }
+                requestHijackFromOtherDevice()
             }
             if (takingOverFor == "music") {
                 if (!config.bleOnlyMode) {
@@ -2998,6 +2933,149 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         return ancNotification.status
     }
 
+    private fun isLocalMacValid(mac: String): Boolean {
+        return mac.length == 17 &&
+            mac.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")) &&
+            !mac.equals("02:00:00:00:00:00", ignoreCase = true) &&
+            !mac.equals("00:00:00:00:00:00", ignoreCase = true)
+    }
+
+    private fun resolveLocalMac() {
+        if (isLocalMacValid(localMac)) {
+            config.selfMacAddress = localMac
+            return
+        }
+        val bluetoothManager = getSystemService(BluetoothManager::class.java)
+        val adapter = bluetoothManager.adapter
+        if (checkSelfPermission("android.permission.LOCAL_MAC_ADDRESS") == PackageManager.PERMISSION_GRANTED) {
+            try {
+                val address = adapter?.address
+                if (address != null && isLocalMacValid(address)) localMac = address
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to read BluetoothAdapter.address: ${e.message}")
+            }
+        }
+        if (!isLocalMacValid(localMac)) {
+            try {
+                val address = adapter?.address
+                if (address != null && isLocalMacValid(address)) localMac = address
+            } catch (e: Exception) {
+                Log.d(TAG, "BluetoothAdapter.address unavailable: ${e.message}")
+            }
+        }
+        if (!isLocalMacValid(localMac)) {
+            try {
+                val candidate = android.provider.Settings.Secure.getString(
+                    contentResolver, "bluetooth_address"
+                )
+                if (candidate != null && isLocalMacValid(candidate)) localMac = candidate
+            } catch (e: Exception) {
+                Log.d(TAG, "Settings.Secure bluetooth_address unavailable: ${e.message}")
+            }
+        }
+        if (!isLocalMacValid(localMac)) {
+            val commands = listOf(
+                "settings get secure bluetooth_address",
+                "cmd bluetooth_manager get-address",
+                "cat /data/misc/bluedroid/bt_config.conf 2>/dev/null | grep -i '^Address' | head -1 | cut -d= -f2 | tr -d ' '",
+                "cat /data/misc/bluetooth/bt_config.conf 2>/dev/null | grep -i '^Address' | head -1 | cut -d= -f2 | tr -d ' '"
+            )
+            for (command in commands) {
+                try {
+                    val process = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
+                    val finished = process.waitFor(1200, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    if (finished) {
+                        val output = process.inputStream.bufferedReader().use {
+                            it.readLines().firstOrNull()?.trim().orEmpty()
+                        }
+                        Log.d(TAG, "Local MAC command '$command' -> '$output'")
+                        if (isLocalMacValid(output)) {
+                            localMac = output
+                            break
+                        }
+                    } else {
+                        process.destroy()
+                    }
+                } catch (e: Exception) {
+                    Log.d(TAG, "Local MAC command failed: ${e.message}")
+                }
+            }
+        }
+        if (!isLocalMacValid(localMac)) {
+            Log.w(TAG, "Could not determine a valid local Bluetooth MAC; smart routing may be limited")
+            localMac = ""
+        }
+        config.selfMacAddress = localMac
+        sharedPreferences.edit { putString("self_mac_address", localMac) }
+    }
+
+    private fun notifyOtherDeviceStreamingStopped() {
+        if (::aacpManager.isInitialized && isLocalMacValid(localMac) &&
+            BluetoothConnectionManager.aacpSocket?.isConnected == true
+        ) {
+            aacpManager.sendMediaInformataion(localMac, false)
+        }
+    }
+
+    private suspend fun requestHijackFromOtherDevice(attempts: Int = 8) {
+        val validSelf = isLocalMacValid(localMac)
+        var hijackSent = false
+        for (attempt in 0 until attempts) {
+            val needsDeviceList = if (validSelf) {
+                aacpManager.connectedDevices.none { it.mac != localMac }
+            } else {
+                aacpManager.connectedDevices.none { it.type != "Android" }
+            }
+            if (needsDeviceList) {
+                aacpManager.sendConnectedDevicesRequest()
+            }
+            val hasTarget = if (validSelf) {
+                aacpManager.connectedDevices.any { it.mac != localMac }
+            } else {
+                aacpManager.connectedDevices.any { it.type != "Android" }
+            }
+            if (hasTarget) {
+                Log.d(TAG, "Requesting connection hijack from another device (attempt ${attempt + 1})")
+                aacpManager.sendControlCommand(
+                    AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
+                )
+                if (validSelf) {
+                    aacpManager.sendMediaInformataion(localMac, true)
+                    aacpManager.sendSmartRoutingShowUI(localMac)
+                }
+                hijackSent = aacpManager.sendHijackRequest(localMac)
+                if (hijackSent) {
+                    otherDeviceTookOver = false
+                    break
+                }
+            }
+            delay(600)
+        }
+        if (!hijackSent) {
+            Log.w(TAG, "No other connected device found for hijack; requesting ownership directly")
+            aacpManager.sendControlCommand(
+                AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, 1
+            )
+            if (validSelf) aacpManager.sendMediaInformataion(localMac, true)
+            hijackSent = aacpManager.sendHijackRequest(localMac)
+            otherDeviceTookOver = false
+        }
+        Log.d(TAG, "Hijack request result: $hijackSent")
+    }
+
+    private fun requestBluetoothA2dpRouting() {
+        try {
+            val audioManager = getSystemService(android.media.AudioManager::class.java)
+            val method = audioManager.javaClass.getMethod(
+                "setBluetoothA2dpOn", java.lang.Boolean.TYPE
+            )
+            method.invoke(audioManager, true)
+            Log.d(TAG, "Requested Bluetooth A2DP routing")
+        } catch (e: Exception) {
+            Log.d(TAG, "setBluetoothA2dpOn unavailable: ${e.message}")
+        }
+    }
+
     private fun isOtherDeviceOwningAudio(): Boolean {
         if (otherDeviceTookOver || disconnectedBecauseReversed) return true
         if (MediaController.pausedForOtherDevice) return true
@@ -3043,6 +3121,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         for (attempt in 0 until attempts) {
             if (isA2dpConnected(targetDevice)) {
                 Log.d(TAG, "A2DP is connected to AirPods")
+                requestBluetoothA2dpRouting()
                 return
             }
             Log.d(TAG, "Connecting A2DP to AirPods (attempt ${attempt + 1}/$attempts)")
@@ -3120,6 +3199,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
             override fun onServiceDisconnected(profile: Int) {}
         }, BluetoothProfile.HEADSET)
+
+        try {
+            val disconnectMethod = device.javaClass.getMethod("disconnect")
+            Log.d(TAG, "calling BluetoothDevice.disconnect for ${device.address}")
+            disconnectMethod.invoke(device)
+        } catch (e: Exception) {
+            Log.d(TAG, "BluetoothDevice.disconnect failed: ${e.message}")
+        }
     }
 
     fun connectAudio(context: Context, device: BluetoothDevice?) {

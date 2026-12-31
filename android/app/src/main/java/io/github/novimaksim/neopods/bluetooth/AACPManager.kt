@@ -862,17 +862,29 @@ class AACPManager {
     }
 
     fun sendHijackRequest(selfMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))) {
-            // throw IllegalArgumentException("MAC address must be 6 bytes")
-            Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$selfMacAddress")
+        val validSelf = selfMacAddress.length == 17 &&
+            selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))
+        if (!validSelf) {
+            Log.w(TAG, "Invalid self MAC '$selfMacAddress'; picking hijack target by device type")
+        }
+        val candidates = connectedDevices.filter { device ->
+            if (validSelf) {
+                device.mac != selfMacAddress
+            } else {
+                device.type != "Android"
+            }
+        }
+        val targets = candidates.ifEmpty {
+            connectedDevices.filter { !validSelf || it.mac != selfMacAddress }
+        }
+        if (targets.isEmpty()) {
+            Log.w(TAG, "Cannot send Hijack Request: no other connected device found")
             return false
         }
         var success = false
-        for (connectedDevice in connectedDevices) {
-            if (connectedDevice.mac != selfMacAddress) {
-                Log.d(TAG, "Sending Hijack Request packet to ${connectedDevice.mac}")
-                success = sendDataPacket(createHijackRequestPacket(connectedDevice.mac)) || success
-            }
+        for (connectedDevice in targets) {
+            Log.d(TAG, "Sending Hijack Request packet to ${connectedDevice.mac} (type=${connectedDevice.type})")
+            success = sendDataPacket(createHijackRequestPacket(connectedDevice.mac)) || success
         }
         return success
     }
